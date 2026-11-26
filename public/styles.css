@@ -1,0 +1,494 @@
+/**
+ * Karura Quest v1.6 – "Cozy Forest Tactile & Explorer's Passport" Design System (`public/styles.css`)
+ * Warm Sand (#e9d8a6) & Leaf Green (#2d9d5c) Explorer's Passport, breathable Trail Log,
+ * glowing Recommender Lightbulb FAB, SOS/ICE badge, and accessible native <dialog> overlays.
+ */
+:root {
+  /* Core Cozy Forest Matte & Crisp Transit Tokens */
+  --kq-leaf: #2d9d5c;            /* Matte Forest Leaf */
+  --kq-leaf-lip: #1b683b;        /* Leaf Tactile Lip */
+  --kq-blue: #38bdf8;            /* Crisp Transit Sky Blue (Running) */
+  --kq-cycling: #f97316;         /* Crisp Transit Orange-Red (Cycling) */
+  --kq-amber: #f59e0b;           /* Warm Honey Amber */
+  --kq-amber-lip: #b45309;       /* Amber Tactile Lip */
+  --kq-sand: #e9d8a6;            /* Warm Trail Sand (Passport Paper) */
+  --kq-sand-deep: #dfd09d;       /* Stamped Parchment Accent */
+  --kq-sand-lip: #b09b63;        /* Sand Tactile Lip */
+  --kq-mint: #a7f3d0;            /* Soft Lichen Mint */
+  --kq-mint-lip: #5ea886;        /* Mint Tactile Lip */
+  --kq-surface: #0a140d;         /* Deep Canopy Well */
+  --kq-surface-card: #132216;    /* Solid Forest Glade Card */
+  --kq-surface-tile: #192d1e;    /* Elevated Tactile Tile */
+  --kq-text: #ecfdf5;            /* Crisp Dew White */
+  --kq-text-muted: #9ab8a4;      /* Soft Sage */
+  --kq-danger: #ef4444;          /* Trail Alert / SOS Red */
+  --kq-danger-lip: #991b1b;      /* SOS Tactile Lip */
+
+  --kq-shadow-soft: 0 14px 36px rgba(0, 0, 0, 0.45);
+  --kq-shadow-sheet: 0 24px 64px rgba(0, 0, 0, 0.78), 0 8px 24px rgba(0, 0, 0, 0.55);
+
+  --font-heading: "Nunito", "Fredoka", system-ui, -apple-system, sans-serif;
+  --font-body: "Quicksand", system-ui, -apple-system, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  scrollbar-width: none;
+}
+::-webkit-scrollbar {
+  display: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--kq-surface);
+  color: var(--kq-text);
+  font-family: var(--font-body);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3, h4, h5, h6, .font-heading {
+  font-family: var(--font-heading);
+  letter-spacing: -0.015em;
+}
+.font-body { font-family: var(--font-body); }
+.font-mono { font-family: var(--font-mono); }
+
+[hidden], .spa-view[hidden] {
+  display: none !important;
+}
+
+/* Accessible Visually Hidden Utility */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem); }
+.pt-safe { padding-top: max(calc(env(safe-area-inset-top, 0px) + 0.65rem), 0.9rem); }
+
+/* Splash Walk Mode Selection States */
+.mode-pill {
+  transition:
+    transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.mode-pill-active {
+  background-color: var(--kq-surface-tile) !important;
+  color: var(--kq-text) !important;
+  border: 2px solid var(--kq-leaf) !important;
+  box-shadow: 0 0 22px rgba(45, 157, 92, 0.42), inset 0 1px 0 rgba(167, 243, 208, 0.18);
+  opacity: 1;
+}
+
+.mode-pill-inactive {
+  background-color: var(--kq-surface) !important;
+  color: var(--kq-text-muted) !important;
+  border: 2px solid transparent !important;
+  box-shadow: none;
+  opacity: 0.55;
+}
+
+/* Consolidated Top HUD Pill */
+.hud-unified-pill {
+  height: 2.75rem;
+  background-color: rgba(19, 34, 22, 0.95);
+  backdrop-filter: blur(12px);
+  border-radius: 9999px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.35rem;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Standardized Bottom Action Buttons & "End Walk" FAB */
+.bottom-action-btn {
+  height: 3.1rem;
+  min-height: 48px;
+  border-radius: 1rem;
+  font-family: var(--font-heading);
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Glowing Smart Recommender Lightbulb FAB */
+@keyframes kq-bulb-glow {
+  0%, 100% {
+    box-shadow: 0 4px 0 var(--kq-amber-lip), 0 0 18px rgba(245, 158, 11, 0.45);
+  }
+  50% {
+    box-shadow: 0 4px 0 var(--kq-amber-lip), 0 0 28px rgba(245, 158, 11, 0.78);
+  }
+}
+
+.fab-recommender-bulb {
+  background: linear-gradient(145deg, #fbbf24, #f59e0b);
+  color: #0a140d;
+  border-bottom: 4px solid var(--kq-amber-lip);
+  animation: kq-bulb-glow 2.6s ease-in-out infinite;
+}
+
+.touch-target-44 {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+@media (pointer: coarse) {
+  .touch-target-44 {
+    min-inline-size: 48px;
+    min-block-size: 48px;
+  }
+}
+
+:where(button, input, select, textarea, a, [role="button"], [role="switch"]):focus-visible {
+  outline: 3px solid var(--kq-sand);
+  outline-offset: 2px;
+}
+
+/* Native <dialog> Modal Architecture */
+dialog.kq-native-dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--kq-text);
+  max-width: min(26rem, calc(100vw - 1.5rem));
+  width: 100%;
+}
+
+dialog.kq-native-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.kq-native-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.kq-native-dialog::backdrop {
+  background: rgba(5, 11, 7, 0.78);
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Radio Pill Groups inside Smart Route Recommender (:has() + CSS native selection) */
+.rec-option-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 52px;
+  padding: 0.65rem 0.5rem;
+  border-radius: 1rem;
+  background-color: var(--kq-surface);
+  color: var(--kq-text-muted);
+  border: 2px solid transparent;
+  cursor: pointer;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 0.78rem;
+  transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.rec-option-label:has(:checked) {
+  background-color: var(--kq-surface-tile);
+  color: var(--kq-text);
+  border-color: var(--kq-leaf);
+  box-shadow: 0 0 16px rgba(45, 157, 92, 0.35);
+}
+
+.rec-option-label:has(:focus-visible) {
+  outline: 3px solid var(--kq-sand);
+  outline-offset: 2px;
+}
+
+/* UNIFIED SHEET & BACKDROP POSITIONING */
+.kq-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  width: 100%;
+  max-width: 26rem;
+  margin-inline: auto;
+  background-color: var(--kq-surface-card);
+  border-radius: 2rem 2rem 0 0;
+  box-shadow: var(--kq-shadow-sheet);
+  padding: 1rem 1.35rem max(env(safe-area-inset-bottom, 0px), 1.35rem);
+  max-height: 88dvh;
+  overflow-y: auto;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.kq-sheet.translate-y-full {
+  transform: translateY(105%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kq-sheet:not(.translate-y-full) {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+@media (min-width: 640px) {
+  .kq-sheet {
+    top: 50%;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    border-radius: 2rem;
+    padding: 1.5rem;
+    max-height: 86dvh;
+  }
+  .kq-sheet.translate-y-full {
+    transform: translate(-50%, calc(-50% + 18px)) scale(0.96);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .kq-sheet:not(.translate-y-full) {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+
+.kq-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(5, 11, 7, 0.78);
+  backdrop-filter: blur(10px);
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+}
+
+@media (min-width: 640px) {
+  .kq-dialog-backdrop {
+    align-items: center;
+    padding: 1.25rem;
+  }
+}
+
+.kq-dialog-card {
+  width: 100%;
+  max-width: 25.5rem;
+  background-color: var(--kq-surface-card);
+  border-radius: 2rem 2rem 0 0;
+  box-shadow: var(--kq-shadow-sheet);
+  padding: 1.35rem 1.35rem max(env(safe-area-inset-bottom, 0px), 1.35rem);
+  max-height: 90dvh;
+  overflow-y: auto;
+  position: relative;
+}
+
+@media (min-width: 640px) {
+  .kq-dialog-card {
+    border-radius: 2rem;
+    padding: 1.5rem;
+  }
+}
+
+/* ============================================================================
+   EXPLORER'S PASSPORT & STICKER BOOK (#view-badges)
+   Physical Warm Sand (#e9d8a6) + Leaf Green (#2d9d5c) passport aesthetic
+   ============================================================================ */
+.passport-cover-card {
+  background: linear-gradient(155deg, #1b3824 0%, #132216 62%, #0e1c11 100%);
+  border: 2px solid rgba(233, 216, 166, 0.48);
+  box-shadow:
+    inset 0 0 0 6px rgba(233, 216, 166, 0.1),
+    0 18px 42px rgba(0, 0, 0, 0.52);
+  border-radius: 1.5rem;
+}
+
+.passport-parchment-page {
+  background: linear-gradient(180deg, #efe2ba 0%, #e9d8a6 100%);
+  color: #132216;
+  border-radius: 1.5rem;
+  box-shadow:
+    inset 0 0 0 2px rgba(27, 104, 59, 0.22),
+    0 16px 36px rgba(0, 0, 0, 0.45);
+}
+
+.passport-stamp-unlocked {
+  background: linear-gradient(160deg, #f8f1db 0%, #e9d8a6 100%);
+  color: #0a140d;
+  border: 2px solid #2d9d5c;
+  box-shadow: 0 10px 24px rgba(10, 20, 13, 0.35), inset 0 0 0 3px rgba(45, 157, 92, 0.14);
+}
+
+.passport-stamp-locked {
+  background-color: rgba(19, 34, 22, 0.72);
+  color: #9ab8a4;
+  border: 2px dashed rgba(233, 216, 166, 0.32);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+
+.passport-ink-seal {
+  border: 2px solid #2d9d5c;
+  color: #1b683b;
+  background-color: rgba(45, 157, 92, 0.12);
+  transform: rotate(-4deg);
+}
+
+/* ============================================================================
+   CHUNKY 4-LETTER ROOM CODE SQUARES
+   ============================================================================ */
+#codeTileGroup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+input.code-tile {
+  width: 3.5rem !important;
+  height: 3.75rem !important;
+  min-width: 3.5rem !important;
+  max-width: 3.5rem !important;
+  flex: 0 0 3.5rem !important;
+  padding: 0 !important;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--kq-sand);
+  background-color: var(--kq-surface);
+  border: none !important;
+  border-bottom: 4px solid rgba(233, 216, 166, 0.35) !important;
+  border-radius: 1rem;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+input.code-tile:focus {
+  background-color: var(--kq-surface-tile);
+  border-bottom-color: var(--kq-amber) !important;
+  transform: translateY(-2px);
+  outline: 2px solid var(--kq-amber);
+  outline-offset: 1px;
+}
+
+/* ============================================================================
+   TACTILE "GUMMY" BUTTONS & IMPLICIT SHARE FOCAL CTA
+   ============================================================================ */
+.btn-gummy {
+  font-family: var(--font-heading);
+  border: none;
+  transition:
+    transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.14s ease,
+    background-color 0.15s ease;
+  will-change: transform;
+  user-select: none;
+}
+
+.btn-gummy:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn-gummy:active:not(:disabled) {
+  transform: translateY(3px) scale(0.97);
+}
+
+.btn-matte-leaf {
+  background-color: var(--kq-leaf);
+  color: #06140b;
+  border-bottom: 4px solid var(--kq-leaf-lip);
+}
+
+.btn-matte-amber {
+  background-color: var(--kq-amber);
+  color: #0a140d;
+  border-bottom: 4px solid var(--kq-amber-lip);
+}
+
+.btn-matte-sand {
+  background-color: var(--kq-sand);
+  color: #0a140d;
+  border-bottom: 4px solid var(--kq-sand-lip);
+}
+
+.btn-matte-tile {
+  background-color: var(--kq-surface);
+  color: var(--kq-text);
+  border-bottom: 3px solid #050a07;
+}
+
+.btn-matte-sos {
+  background-color: #2e1214;
+  color: #fecaca;
+  border-bottom: 3px solid var(--kq-danger-lip);
+}
+
+@keyframes kq-share-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 6px 0 var(--kq-amber-lip), 0 12px 28px rgba(245, 158, 11, 0.28);
+  }
+  50% {
+    transform: scale(1.018);
+    box-shadow: 0 6px 0 var(--kq-amber-lip), 0 16px 36px rgba(245, 158, 11, 0.44);
+  }
+}
+
+.btn-share-focal {
+  background-color: var(--kq-amber);
+  color: #0a140d;
+  border-bottom: 5px solid var(--kq-amber-lip);
+  animation: kq-share-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes kq-dot-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.85; }
+}
+
+.journal-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background-color: var(--kq-amber);
+  box-shadow: 0 0 0 2px var(--kq-surface);
+  animation: kq-dot-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-share-focal, .journal-dot, .fab-recommender-bulb { animation: none; }
+}
+
+@keyframes kq-tap-ripple {
+  0% { transform: scale(0.35); opacity: 0.95; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+.tap-pulse {
+  animation: kq-tap-ripple 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

@@ -1,0 +1,796 @@
+{
+  "mapMetadata": {
+    "name": "Karura Forest – Central & Northern Quest Sector",
+    "gridWidth": 32,
+    "gridHeight": 22,
+    "tileSizePx": 32,
+    "originGate": "gate-a-limuru"
+  },
+  "routes": [
+    {
+      "id": "route-5km-yellow",
+      "name": "5km Waterfall Loop",
+      "distanceKm": 5,
+      "colorHex": "#FACC15",
+      "routeType": "walking_running",
+      "elevationGainM": 45,
+      "surface": "murram",
+      "waypoints": [
+        {
+          "x": 4,
+          "y": 18,
+          "gpsLat": -1.2491,
+          "gpsLng": 36.8195
+        },
+        {
+          "x": 8,
+          "y": 18
+        },
+        {
+          "x": 8,
+          "y": 14
+        },
+        {
+          "x": 13,
+          "y": 14
+        },
+        {
+          "x": 13,
+          "y": 9
+        },
+        {
+          "x": 18,
+          "y": 9
+        },
+        {
+          "x": 18,
+          "y": 14
+        },
+        {
+          "x": 13,
+          "y": 14
+        },
+        {
+          "x": 8,
+          "y": 14
+        },
+        {
+          "x": 4,
+          "y": 18
+        }
+      ]
+    },
+    {
+      "id": "route-10km-blue",
+      "name": "10km Caves Trail",
+      "distanceKm": 10,
+      "colorHex": "#38BDF8",
+      "routeType": "walking_running",
+      "elevationGainM": 115,
+      "surface": "dirt_singletrack",
+      "waypoints": [
+        {
+          "x": 4,
+          "y": 18
+        },
+        {
+          "x": 8,
+          "y": 18
+        },
+        {
+          "x": 8,
+          "y": 11
+        },
+        {
+          "x": 13,
+          "y": 11
+        },
+        {
+          "x": 13,
+          "y": 6
+        },
+        {
+          "x": 22,
+          "y": 6
+        },
+        {
+          "x": 22,
+          "y": 14
+        },
+        {
+          "x": 18,
+          "y": 14
+        },
+        {
+          "x": 8,
+          "y": 14
+        },
+        {
+          "x": 4,
+          "y": 18
+        }
+      ]
+    },
+    {
+      "id": "route-15km-green",
+      "name": "15km Perimeter Loop",
+      "distanceKm": 15,
+      "colorHex": "#4ADE80",
+      "routeType": "walking_running",
+      "elevationGainM": 210,
+      "surface": "dirt_singletrack",
+      "waypoints": [
+        {
+          "x": 4,
+          "y": 18
+        },
+        {
+          "x": 4,
+          "y": 8
+        },
+        {
+          "x": 9,
+          "y": 4
+        },
+        {
+          "x": 27,
+          "y": 4
+        },
+        {
+          "x": 27,
+          "y": 18
+        },
+        {
+          "x": 15,
+          "y": 18
+        },
+        {
+          "x": 4,
+          "y": 18
+        }
+      ]
+    },
+    {
+      "id": "route-cycling-red",
+      "name": "Cycling Track",
+      "distanceKm": 12,
+      "colorHex": "#F87171",
+      "routeType": "cycling_shared",
+      "elevationGainM": 140,
+      "surface": "murram",
+      "waypoints": [
+        {
+          "x": 27,
+          "y": 11,
+          "gpsLat": -1.2384,
+          "gpsLng": 36.8421
+        },
+        {
+          "x": 22,
+          "y": 11
+        },
+        {
+          "x": 22,
+          "y": 6
+        },
+        {
+          "x": 13,
+          "y": 6
+        },
+        {
+          "x": 8,
+          "y": 11
+        },
+        {
+          "x": 8,
+          "y": 16
+        },
+        {
+          "x": 22,
+          "y": 16
+        },
+        {
+          "x": 27,
+          "y": 11
+        }
+      ]
+    }
+  ],
+  "panyaRoutes": [
+    {
+      "id": "panya-lily-to-waterfall",
+      "name": "Bamboo Culvert Panya",
+      "description": "Shady footpath from Lily Lake to Junction 12. Skips the big southern hill.",
+      "connectsFrom": "lily-lake-promenade",
+      "connectsTo": "junction-12-hill",
+      "estimatedTimeSavedMins": 14,
+      "difficulty": "narrow_footpath",
+      "strollerFriendly": false,
+      "pathTiles": [
+        {
+          "x": 8,
+          "y": 14
+        },
+        {
+          "x": 10,
+          "y": 13
+        },
+        {
+          "x": 11,
+          "y": 11
+        },
+        {
+          "x": 13,
+          "y": 9
+        }
+      ]
+    },
+    {
+      "id": "panya-caves-to-kfeet",
+      "name": "Sykes Ridge Panya",
+      "description": "Quick way from the caves back to KFEET and Gate C, through the eucalyptus.",
+      "connectsFrom": "mau-mau-caves",
+      "connectsTo": "kfeet-playground",
+      "estimatedTimeSavedMins": 18,
+      "difficulty": "easy_flat",
+      "strollerFriendly": true,
+      "pathTiles": [
+        {
+          "x": 18,
+          "y": 6
+        },
+        {
+          "x": 19,
+          "y": 9
+        },
+        {
+          "x": 20,
+          "y": 12
+        },
+        {
+          "x": 22,
+          "y": 14
+        }
+      ]
+    },
+    {
+      "id": "panya-sigiria-escape",
+      "name": "Sigiria Marsh Panya",
+      "description": "Hidden cut-through that trims about 3km off the green loop. Muddy when wet.",
+      "connectsFrom": "sigiria-gate",
+      "connectsTo": "lily-lake-promenade",
+      "estimatedTimeSavedMins": 22,
+      "difficulty": "muddy_when_wet",
+      "strollerFriendly": false,
+      "pathTiles": [
+        {
+          "x": 4,
+          "y": 8
+        },
+        {
+          "x": 6,
+          "y": 10
+        },
+        {
+          "x": 7,
+          "y": 12
+        },
+        {
+          "x": 8,
+          "y": 14
+        }
+      ]
+    },
+    {
+      "id": "panya-secret-waterfall",
+      "name": "River Gorge Secret Panya",
+      "description": "Quiet mossy footpath past the Secret 2nd Waterfall linking Junction 12 to the Mau Mau Caves.",
+      "connectsFrom": "junction-12-hill",
+      "connectsTo": "mau-mau-caves",
+      "estimatedTimeSavedMins": 12,
+      "difficulty": "narrow_footpath",
+      "strollerFriendly": false,
+      "pathTiles": [
+        {
+          "x": 13,
+          "y": 9
+        },
+        {
+          "x": 14,
+          "y": 7
+        },
+        {
+          "x": 15,
+          "y": 5
+        },
+        {
+          "x": 18,
+          "y": 6
+        }
+      ]
+    },
+    {
+      "id": "panya-amani-meadow",
+      "name": "Amani Meadow Panya",
+      "description": "Shady shortcut through tall ferns from Monkey Corner straight to the KFEET lawns.",
+      "connectsFrom": "monkey-spotting-grove",
+      "connectsTo": "kfeet-playground",
+      "estimatedTimeSavedMins": 10,
+      "difficulty": "easy_flat",
+      "strollerFriendly": true,
+      "pathTiles": [
+        {
+          "x": 13,
+          "y": 14
+        },
+        {
+          "x": 16,
+          "y": 16
+        },
+        {
+          "x": 19,
+          "y": 16
+        },
+        {
+          "x": 22,
+          "y": 14
+        }
+      ]
+    }
+  ],
+  "markers": [
+    {
+      "id": "gate-a-limuru",
+      "name": "Gate A · Limuru Road",
+      "junctionNumber": 1,
+      "category": "logistics_comfort",
+      "subType": "parking_zone",
+      "position": {
+        "x": 4,
+        "y": 18,
+        "gpsLat": -1.2491,
+        "gpsLng": 36.8195
+      },
+      "personas": [
+        "logistics",
+        "elderly",
+        "kids"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": true,
+        "canopyShadePercent": 75,
+        "maxGradientPercent": 2,
+        "hasSeating": true
+      },
+      "popup": {
+        "title": "Gate A · Limuru Road",
+        "summary": "Main entrance. Big car park, cashless turnstiles, washrooms and a ranger desk.",
+        "spriteIcon": "gate",
+        "tips": [
+          "Weekend parking fills by 7:30. Overflow goes to Gate C.",
+          "A flat paved path runs from here straight to Lily Lake."
+        ]
+      }
+    },
+    {
+      "id": "gate-c-sharks",
+      "name": "Gate C · Sharks Gate",
+      "junctionNumber": 24,
+      "category": "logistics_comfort",
+      "subType": "entry_turnstile",
+      "position": {
+        "x": 27,
+        "y": 11,
+        "gpsLat": -1.2384,
+        "gpsLng": 36.8421
+      },
+      "personas": [
+        "logistics",
+        "cyclists",
+        "runners"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": true,
+        "canopyShadePercent": 60,
+        "maxGradientPercent": 3.5,
+        "hasSeating": true
+      },
+      "popup": {
+        "title": "Gate C · Sharks Gate",
+        "summary": "The Kiambu Road side. Easy parking, quick turnstiles, shortest walk to the bikes.",
+        "spriteIcon": "parking",
+        "tips": [
+          "Bike hire and the KFEET grounds are right next door.",
+          "Cashless only. Have M-Pesa ready."
+        ]
+      }
+    },
+    {
+      "id": "sigiria-gate",
+      "name": "Sigiria Gate",
+      "junctionNumber": 32,
+      "category": "logistics_comfort",
+      "subType": "parking_zone",
+      "position": {
+        "x": 4,
+        "y": 8,
+        "gpsLat": -1.2398,
+        "gpsLng": 36.8091
+      },
+      "personas": [
+        "logistics",
+        "runners",
+        "elderly"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": true,
+        "canopyShadePercent": 85,
+        "maxGradientPercent": 2.5,
+        "hasSeating": true
+      },
+      "popup": {
+        "title": "Sigiria Gate",
+        "summary": "The quiet side of the forest. Shady parking and calm, flat paths.",
+        "spriteIcon": "gate",
+        "tips": [
+          "Great for early birdwatching, away from the weekend crowds."
+        ]
+      }
+    },
+    {
+      "id": "lily-lake-promenade",
+      "name": "Lily Lake Promenade",
+      "junctionNumber": 7,
+      "category": "elderly_accessible",
+      "subType": "flat_shaded_walk",
+      "position": {
+        "x": 8,
+        "y": 14,
+        "gpsLat": -1.2455,
+        "gpsLng": 36.824
+      },
+      "personas": [
+        "elderly",
+        "logistics",
+        "kids"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": true,
+        "canopyShadePercent": 92,
+        "maxGradientPercent": 1.5,
+        "hasSeating": true
+      },
+      "popup": {
+        "title": "Lily Lake Promenade",
+        "summary": "Flat, shady and step-free, with four benches right on the water.",
+        "spriteIcon": "bench",
+        "tips": [
+          "Best pick for wheelchairs, strollers and slow walks.",
+          "Look for black ducks and malachite kingfishers."
+        ]
+      }
+    },
+    {
+      "id": "waterfall-bench-deck",
+      "name": "The Waterfall",
+      "junctionNumber": 14,
+      "category": "logistics_comfort",
+      "subType": "rest_bench",
+      "position": {
+        "x": 15,
+        "y": 9,
+        "gpsLat": -1.2412,
+        "gpsLng": 36.831
+      },
+      "personas": [
+        "logistics",
+        "kids",
+        "elderly"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": false,
+        "canopyShadePercent": 90,
+        "maxGradientPercent": 8,
+        "hasSeating": true
+      },
+      "popup": {
+        "title": "The Waterfall",
+        "summary": "Three tiers of water over old volcanic rock. Benches up top, a bridge below.",
+        "spriteIcon": "waterfall",
+        "triviaQuestion": {
+          "question": "Which river feeds the waterfall?",
+          "options": [
+            "Nairobi River",
+            "Karura River",
+            "Athi River",
+            "Mbagathi River"
+          ],
+          "correctIndex": 1,
+          "funFact": "The falls drop over volcanic rock millions of years old."
+        },
+        "tips": [
+          "Skip the steep stairs. The top bench has a great view too."
+        ]
+      }
+    },
+    {
+      "id": "mau-mau-caves",
+      "name": "Mau Mau Caves",
+      "junctionNumber": 16,
+      "category": "kids_fun",
+      "subType": "trivia_checkpoint",
+      "position": {
+        "x": 18,
+        "y": 6,
+        "gpsLat": -1.2392,
+        "gpsLng": 36.8335
+      },
+      "personas": [
+        "kids",
+        "runners"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": false,
+        "canopyShadePercent": 95,
+        "maxGradientPercent": 11,
+        "hasSeating": true
+      },
+      "popup": {
+        "title": "Mau Mau Caves",
+        "summary": "Riverside caves where freedom fighters hid in the 1950s.",
+        "spriteIcon": "cave",
+        "triviaQuestion": {
+          "question": "Who won the 2004 Nobel Peace Prize and fought to save Karura?",
+          "options": [
+            "Wangari Maathai",
+            "Dedan Kimathi",
+            "Eliud Kipchoge",
+            "Richard Leakey"
+          ],
+          "correctIndex": 0,
+          "funFact": "Wangari Maathai and the Green Belt Movement stood up to land grabbers and saved the forest."
+        },
+        "tips": [
+          "Stay on the boardwalk. Bats live in there."
+        ]
+      }
+    },
+    {
+      "id": "monkey-spotting-grove",
+      "name": "Monkey Corner",
+      "junctionNumber": 10,
+      "category": "kids_fun",
+      "subType": "monkey_spotting",
+      "position": {
+        "x": 13,
+        "y": 14,
+        "gpsLat": -1.2448,
+        "gpsLng": 36.8289
+      },
+      "personas": [
+        "kids",
+        "elderly"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": true,
+        "canopyShadePercent": 88,
+        "maxGradientPercent": 3,
+        "hasSeating": true
+      },
+      "popup": {
+        "title": "Monkey Corner",
+        "summary": "Sykes' monkeys and the odd red duiker hang out here.",
+        "spriteIcon": "monkey",
+        "triviaQuestion": {
+          "question": "A monkey eyes your snacks. What now?",
+          "options": [
+            "Share a banana",
+            "Zip your bag and stay calm",
+            "Chase it up a tree",
+            "Flash photo"
+          ],
+          "correctIndex": 1,
+          "funFact": "Human food messes with their diet. Let them stick to figs and seeds."
+        },
+        "tips": [
+          "Best times: 8–10am and 4–5:30pm.",
+          "Two shady benches nearby."
+        ]
+      }
+    },
+    {
+      "id": "kfeet-playground",
+      "name": "KFEET Playground & Maze",
+      "junctionNumber": 21,
+      "category": "kids_fun",
+      "subType": "playground",
+      "position": {
+        "x": 22,
+        "y": 14,
+        "gpsLat": -1.2435,
+        "gpsLng": 36.8388
+      },
+      "personas": [
+        "kids",
+        "logistics",
+        "elderly"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": true,
+        "canopyShadePercent": 70,
+        "maxGradientPercent": 1,
+        "hasSeating": true
+      },
+      "popup": {
+        "title": "KFEET Playground & Maze",
+        "summary": "Swings, climbing frames, a hedge maze, picnic benches and washrooms.",
+        "spriteIcon": "playground",
+        "tips": [
+          "Flat, stroller-friendly lanes from Gate A and Gate C.",
+          "The Sykes Ridge panya starts behind the north lawn."
+        ]
+      }
+    },
+    {
+      "id": "junction-12-hill",
+      "name": "Junction 12 · The Climb",
+      "junctionNumber": 12,
+      "category": "runners",
+      "subType": "elevation_notice",
+      "position": {
+        "x": 13,
+        "y": 9,
+        "gpsLat": -1.242,
+        "gpsLng": 36.8292
+      },
+      "personas": [
+        "runners",
+        "panya"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": false,
+        "canopyShadePercent": 85,
+        "maxGradientPercent": 12.5,
+        "hasSeating": false
+      },
+      "popup": {
+        "title": "Junction 12 · The Climb",
+        "summary": "A steep 450m push at about 12% grade. Runners feel this one. The Bamboo Culvert panya ends here.",
+        "spriteIcon": "runner",
+        "tips": [
+          "Gets muddy after rain. Watch the inside corner.",
+          "Take the pink panya southwest and you're back at Lily Lake in 6 minutes."
+        ]
+      }
+    },
+    {
+      "id": "runner-water-sprint",
+      "name": "Water Stop & Sprint Strip",
+      "junctionNumber": 19,
+      "category": "runners",
+      "subType": "water_point",
+      "position": {
+        "x": 18,
+        "y": 14,
+        "gpsLat": -1.2442,
+        "gpsLng": 36.835
+      },
+      "personas": [
+        "runners",
+        "cyclists",
+        "logistics"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": true,
+        "canopyShadePercent": 80,
+        "maxGradientPercent": 1,
+        "hasSeating": true
+      },
+      "popup": {
+        "title": "Water Stop & Sprint Strip",
+        "summary": "Flat 400m strip with 100m markers, a water point and a bench.",
+        "spriteIcon": "water",
+        "tips": [
+          "Intervals welcome. Keep left so faster folks can pass."
+        ]
+      }
+    },
+    {
+      "id": "bike-rental-repair-hub",
+      "name": "Bike Hub",
+      "junctionNumber": 23,
+      "category": "bike_riders",
+      "subType": "bike_rental_hub",
+      "position": {
+        "x": 22,
+        "y": 11,
+        "gpsLat": -1.2399,
+        "gpsLng": 36.8395
+      },
+      "personas": [
+        "cyclists",
+        "logistics",
+        "kids"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": true,
+        "canopyShadePercent": 65,
+        "maxGradientPercent": 2,
+        "hasSeating": true
+      },
+      "popup": {
+        "title": "Bike Hub",
+        "summary": "Hire bikes and helmets, pump your tyres, fix a chain. The red loop starts here.",
+        "spriteIcon": "bike",
+        "tips": [
+          "Helmets are a must on every trail.",
+          "Bring ID and M-Pesa for hire."
+        ]
+      }
+    },
+    {
+      "id": "northern-single-track",
+      "name": "Ruaka Ridge Single-Track",
+      "junctionNumber": 28,
+      "category": "bike_riders",
+      "subType": "single_track_branch",
+      "position": {
+        "x": 22,
+        "y": 6,
+        "gpsLat": -1.236,
+        "gpsLng": 36.837
+      },
+      "personas": [
+        "cyclists",
+        "runners"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": false,
+        "canopyShadePercent": 90,
+        "maxGradientPercent": 9.5,
+        "hasSeating": false
+      },
+      "popup": {
+        "title": "Ruaka Ridge Single-Track",
+        "summary": "Roots, berms and rolling ridge riding. Yield to walkers.",
+        "spriteIcon": "singletrack",
+        "tips": [
+          "Drop your saddle before the root descent."
+        ]
+      }
+    },
+    {
+      "id": "secret-second-waterfall",
+      "name": "Secret 2nd Waterfall",
+      "junctionNumber": 15,
+      "category": "natural_landmark",
+      "subType": "hidden_cascade",
+      "position": {
+        "x": 15,
+        "y": 5,
+        "gpsLat": -1.2389,
+        "gpsLng": 36.8305
+      },
+      "personas": [
+        "kids",
+        "runners",
+        "panya"
+      ],
+      "accessibility": {
+        "wheelchairAccessible": false,
+        "canopyShadePercent": 96,
+        "maxGradientPercent": 10,
+        "hasSeating": true
+      },
+      "popup": {
+        "title": "Secret 2nd Waterfall",
+        "summary": "A tranquil upper cascade tucked along the River Gorge Panya between Junction 12 and the Caves.",
+        "spriteIcon": "waterfall",
+        "tips": [
+          "Best reached via the River Gorge Secret Panya off Junction 12.",
+          "Listen for the quiet rush of water behind the bamboo bend."
+        ]
+      }
+    }
+  ]
+}

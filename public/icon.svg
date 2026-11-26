@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" shape-rendering="crispEdges">
+  <rect width="128" height="128" rx="16" fill="#0f1e13"/>
+  <rect x="8" y="8" width="112" height="112" rx="12" fill="#1a2f21" stroke="#facc15" stroke-width="6"/>
+  <!-- 16-Bit Pixel Canopy Tree -->
+  <rect x="54" y="84" width="20" height="24" fill="#78350f"/>
+  <rect x="28" y="60" width="72" height="28" fill="#1e4628"/>
+  <rect x="36" y="40" width="56" height="26" fill="#2d6a3e"/>
+  <rect x="48" y="24" width="32" height="20" fill="#4ade80"/>
+</svg>
+

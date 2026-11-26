@@ -1,0 +1,4341 @@
+/**
+ * Karura Quest v1.6 – Unified SPA Controller (`public/app.js`)
+ * Includes:
+ *   - Restored, smartly-offset POI map labels + Secret 2nd Waterfall (J15) & all 5 Panya footpaths
+ *   - Wildlife Sighting map emoji pins (🐒, 🦌, 🦅) from Trail Log notes
+ *   - Floating Lightbulb Smart Route Recommender (3-question <dialog>)
+ *   - Strict local-only Emergency Contact (ICE) on Splash + SOS/ICE HUD <dialog>
+ *   - Breathable Trail Log & Warm Sand / Leaf Green Explorer's Passport UI
+ */
+
+import { getSession, rename, avatarFor, saveProfile, clearSavedProfile } from "./js/session.js";
+import { GRID_W, GRID_H, TILE, T, ICONS } from "./js/config.js";
+import { idx, buildGrid } from "./js/world.js";
+import { METERS_PER_TILE, buildNetwork, snapToNetwork, routeBetween, createPath } from "./js/vector-nav.js";
+import { createStepCounter, haversineMeters, metersToSteps } from "./js/steps.js";
+import {
+  startCamera,
+  stopCamera,
+  cameraSupported,
+  CAMERA_ERRORS,
+  ECO_FILTER_PHRASES,
+  renderPhotoWithOverlay,
+  shareOrDownloadPhoto,
+} from "./js/photo.js";
+import { findTagTarget, TAG_RADIUS_M } from "./js/tag.js";
+import { latLngToCalibratedGrid, watchGps } from "./js/geo.js";
+import {
+  createClientId,
+  enqueueOfflineAction,
+  flushOfflineQueue,
+  initOfflineSync,
+} from "./js/offline-queue.js";
+
+// ============================================================================
+// 1. CONSTANTS, KFS FEE TABLE & CENTRALIZED SPA STATE
+// ============================================================================
+const STORAGE_PROGRESS_KEY = "kq:progress:v12";
+const WALK_SPEED_KMH = 5.0;
+const EXIT_GATE_IDS = ["gate-a-limuru", "gate-c-sharks", "sigiria-gate"];
+const GATE_PASS_POI_IDS = new Set([
+  "gate-a-limuru",
+  "gate-c-sharks",
+  "sigiria-gate",
+  "bike-rental-repair-hub",
+]);
+
+export const KFS_RATES = {
+  citizen: { adult: 100, child: 50, label: "Kenya Citizen" },
+  resident: { adult: 200, child: 100, label: "Kenya Resident" },
+  nonresident: { adult: 600, child: 300, label: "Non-Resident" },
+  dog: 100,
+  car: 200,
+  bike: 500,
+  paybill: "222222",
+  account: "KARURA",
+};
+
+function getOrCreateTabClientId() {
+  try {
+    const key = "kq:clientId";
+    let cid = sessionStorage.getItem(key);
+    if (!cid || !/^[a-zA-Z0-9_-]{6,64}$/.test(cid)) {
+      cid = createClientId().replace(/[^a-zA-Z0-9_-]/g, "");
+      sessionStorage.setItem(key, cid);
+    }
+    return cid;
+  } catch {
+    return createClientId().replace(/[^a-zA-Z0-9_-]/g, "");
+  }
+}
+
+const AppState = {
+  currentView: "splash",
+  explorationMode: "solo",
+  partySheetOpen: false,
+  poiSheetOpen: false,
+  badgeModalOpen: false,
+  finishModalOpen: false,
+  gatePassModalOpen: false,
+  soundEnabled: true,
+  net: null,
+  stepCounter: null,
+  tag: { on: false, itId: null },
+  lastUnlockedPoi: null,
+  profileLocked: false,
+  clientId: getOrCreateTabClientId(),
+  user: {
+    name: "Explorer",
+    tag: "#KR-1001",
+    avatarColor: "#22c55e",
+    xp: 100,
+    totalXp: 100,
+    level: 1,
+  },
+  gatePass: {
+    tier: "citizen",
+    adults: 1,
+    children: 0,
+    dogs: 0,
+    cars: 0,
+    bikes: 0,
+  },
+  tilesWalked: 0,
+  walkStartedAt: Date.now(),
+  walkHistory: [{ x: 4.5, y: 18.5 }],
+  navTarget: null,
+  navRoute: null,
+  roomCode: null,
+  socket: null,
+  socketConnected: false,
+  peers: new Map(),
+  pingBeacons: [],
+  trailNotes: [],
+  gpsFix: null,
+  gpsWatchStop: null,
+  mapData: null,
+  grid: null,
+  activeRouteFilter: "all",
+  recommendedRouteId: null,
+  selectedWildlifePin: "",
+  selectedPoi: null,
+  activeModalBadge: null,
+  visitedPois: new Set(["gate-a-limuru"]),
+  answeredTrivia: new Set(),
+  badgeFilter: "all",
+  badges: [
+    {
+      id: "gate-a-starter",
+      title: "Gate A Trailhead",
+      desc: "Started from Limuru Road (J1)",
+      lore: "Entered Karura Forest at the main Limuru Road turnstiles.",
+      perk: "Checkpoint JCT-01",
+      xpLabel: "+100 XP",
+      icon: "⛩️",
+      category: "trails",
+      progressText: "JCT-01 Visited",
+      unlocked: true,
+    },
+    {
+      id: "lily-lake-walker",
+      title: "Lily Lake Walk",
+      desc: "Reach Lily Lake Promenade (J7)",
+      lore: "Flat, step-free lakeside loop with four shaded benches and kingfisher sightings.",
+      perk: "Checkpoint JCT-07",
+      xpLabel: "+150 XP",
+      icon: "🪑",
+      category: "wildlife",
+      progressText: "Visit J7 on map",
+      unlocked: false,
+    },
+    {
+      id: "waterfall-hiker",
+      title: "50ft Waterfall",
+      desc: "Reach the Karura Falls (J14)",
+      lore: "Three tiers of water dropping over volcanic rock into the Karura River gorge.",
+      perk: "Checkpoint JCT-14",
+      xpLabel: "+200 XP",
+      icon: "🌊",
+      category: "trails",
+      progressText: "Visit J14 on map",
+      unlocked: false,
+    },
+    {
+      id: "secret-waterfall-finder",
+      title: "Secret 2nd Falls",
+      desc: "Find the hidden cascade (J15)",
+      lore: "Tucked off the River Gorge Secret Panya where bamboo leans over clear upper pools.",
+      perk: "Checkpoint JCT-15",
+      xpLabel: "+250 XP",
+      icon: "🫧",
+      category: "trails",
+      progressText: "Explore River Gorge Panya",
+      unlocked: false,
+    },
+    {
+      id: "mau-mau-caves",
+      title: "Mau Mau Caves",
+      desc: "Explore the historic caves (J16)",
+      lore: "Riverside limestone caves used as hideouts during the 1950s independence struggle.",
+      perk: "Checkpoint JCT-16",
+      xpLabel: "+250 XP",
+      icon: "🦇",
+      category: "trails",
+      progressText: "Visit J16 on map",
+      unlocked: false,
+    },
+    {
+      id: "colobus-guard",
+      title: "Monkey Corner",
+      desc: "Visit the fig grove at J10",
+      lore: "Home to Sykes' monkeys, black-and-white Colobus troops, and red Harvey's duikers.",
+      perk: "Checkpoint JCT-10",
+      xpLabel: "+150 XP",
+      icon: "🐒",
+      category: "wildlife",
+      progressText: "Visit J10 on map",
+      unlocked: false,
+    },
+    {
+      id: "trail-party",
+      title: "Group Walk",
+      desc: "Join a 4-letter group room",
+      lore: "Shared a live 4-letter group code to see friends walking on the map in real time.",
+      perk: "Group Room Active",
+      xpLabel: "+150 XP",
+      icon: "👥",
+      category: "social",
+      progressText: "Join a room code",
+      unlocked: false,
+    },
+  ],
+};
+
+function loadPersistedProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_PROGRESS_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (typeof saved.tilesWalked === "number") AppState.tilesWalked = saved.tilesWalked;
+    if (typeof saved.xp === "number") AppState.user.xp = saved.xp;
+    if (typeof saved.totalXp === "number") AppState.user.totalXp = saved.totalXp;
+    if (typeof saved.level === "number") AppState.user.level = saved.level;
+    if (Array.isArray(saved.visitedPois)) {
+      saved.visitedPois.forEach((id) => AppState.visitedPois.add(id));
+    }
+    if (Array.isArray(saved.unlockedBadges)) {
+      saved.unlockedBadges.forEach((bid) => {
+        const b = AppState.badges.find((x) => x.id === bid);
+        if (b) {
+          b.unlocked = true;
+          b.progressText = "Completed";
+        }
+      });
+    }
+  } catch {}
+}
+
+function savePersistedProgress() {
+  try {
+    localStorage.setItem(
+      STORAGE_PROGRESS_KEY,
+      JSON.stringify({
+        tilesWalked: AppState.tilesWalked,
+        xp: AppState.user.xp,
+        totalXp: AppState.user.totalXp,
+        level: AppState.user.level,
+        visitedPois: [...AppState.visitedPois],
+        unlockedBadges: AppState.badges.filter((b) => b.unlocked).map((b) => b.id),
+      }),
+    );
+  } catch {}
+}
+
+const FALLBACK_MAP_DATA = {
+  routes: [
+    {
+      id: "route-5km-yellow",
+      name: "5km Waterfall Loop",
+      distanceKm: 5,
+      colorHex: "#e9d8a6",
+      waypoints: [
+        { x: 4, y: 18 }, { x: 8, y: 18 }, { x: 8, y: 14 }, { x: 13, y: 14 },
+        { x: 13, y: 9 }, { x: 18, y: 9 }, { x: 18, y: 14 }, { x: 13, y: 14 },
+        { x: 8, y: 14 }, { x: 4, y: 18 },
+      ],
+    },
+    {
+      id: "route-10km-blue",
+      name: "10km Caves Trail",
+      distanceKm: 10,
+      colorHex: "#a7f3d0",
+      waypoints: [
+        { x: 4, y: 18 }, { x: 8, y: 18 }, { x: 8, y: 11 }, { x: 13, y: 11 },
+        { x: 13, y: 6 }, { x: 22, y: 6 }, { x: 22, y: 14 }, { x: 18, y: 14 },
+        { x: 8, y: 14 }, { x: 4, y: 18 },
+      ],
+    },
+    {
+      id: "route-15km-green",
+      name: "15km Perimeter Loop",
+      distanceKm: 15,
+      colorHex: "#22c55e",
+      waypoints: [
+        { x: 4, y: 18 }, { x: 4, y: 8 }, { x: 9, y: 4 }, { x: 27, y: 4 },
+        { x: 27, y: 18 }, { x: 15, y: 18 }, { x: 4, y: 18 },
+      ],
+    },
+    {
+      id: "route-cycling-red",
+      name: "12km Cycling Track",
+      distanceKm: 12,
+      colorHex: "#ff9800",
+      waypoints: [
+        { x: 27, y: 11 }, { x: 22, y: 11 }, { x: 22, y: 6 }, { x: 13, y: 6 },
+        { x: 8, y: 11 }, { x: 8, y: 16 }, { x: 22, y: 16 }, { x: 27, y: 11 },
+      ],
+    },
+  ],
+  panyaRoutes: [
+    {
+      id: "panya-lily-to-waterfall",
+      name: "Bamboo Culvert Shortcut",
+      pathTiles: [{ x: 8, y: 14 }, { x: 10, y: 13 }, { x: 11, y: 11 }, { x: 13, y: 9 }],
+    },
+    {
+      id: "panya-caves-to-kfeet",
+      name: "Sykes Ridge Shortcut",
+      pathTiles: [{ x: 18, y: 6 }, { x: 19, y: 9 }, { x: 20, y: 12 }, { x: 22, y: 14 }],
+    },
+    {
+      id: "panya-sigiria-escape",
+      name: "Sigiria Marsh Panya",
+      pathTiles: [{ x: 4, y: 8 }, { x: 6, y: 10 }, { x: 7, y: 12 }, { x: 8, y: 14 }],
+    },
+    {
+      id: "panya-secret-waterfall",
+      name: "River Gorge Secret Panya",
+      pathTiles: [{ x: 13, y: 9 }, { x: 14, y: 7 }, { x: 15, y: 5 }, { x: 18, y: 6 }],
+    },
+    {
+      id: "panya-amani-meadow",
+      name: "Amani Meadow Panya",
+      pathTiles: [{ x: 13, y: 14 }, { x: 16, y: 16 }, { x: 19, y: 16 }, { x: 22, y: 14 }],
+    },
+  ],
+  markers: [
+    {
+      id: "gate-a-limuru",
+      name: "Gate A · Limuru Road",
+      junctionNumber: 1,
+      category: "logistics_comfort",
+      position: { x: 4, y: 18, gpsLat: -1.2491, gpsLng: 36.8195 },
+      accessibility: { wheelchairAccessible: true, canopyShadePercent: 75, maxGradientPercent: 2, hasSeating: true },
+      popup: {
+        title: "Gate A · Limuru Road",
+        summary: "Main entrance. Car park, cashless turnstiles, washrooms, and ranger desk.",
+        spriteIcon: "gate",
+        tips: ["Weekend parking fills by 7:30am. Overflow goes to Gate C.", "Flat paved path runs from here to Lily Lake."],
+      },
+    },
+    {
+      id: "sigiria-gate",
+      name: "Sigiria Gate",
+      junctionNumber: 32,
+      category: "logistics_comfort",
+      position: { x: 4, y: 8, gpsLat: -1.2398, gpsLng: 36.8091 },
+      accessibility: { wheelchairAccessible: true, canopyShadePercent: 85, maxGradientPercent: 2.5, hasSeating: true },
+      popup: {
+        title: "Sigiria Gate",
+        summary: "Quiet western sector of the forest across Limuru Road. Shady parking and flat paths.",
+        spriteIcon: "gate",
+        tips: ["Great for early morning runs and birdwatching."],
+      },
+    },
+    {
+      id: "lily-lake-promenade",
+      name: "Lily Lake",
+      junctionNumber: 7,
+      category: "elderly_accessible",
+      position: { x: 8, y: 14, gpsLat: -1.2455, gpsLng: 36.824 },
+      accessibility: { wheelchairAccessible: true, canopyShadePercent: 92, maxGradientPercent: 1.5, hasSeating: true },
+      popup: {
+        title: "Lily Lake Promenade",
+        summary: "Flat, shady, and step-free lakeside walk with four benches by the water.",
+        spriteIcon: "bench",
+        tips: ["Best pick for wheelchairs, strollers, and easy walks."],
+      },
+    },
+    {
+      id: "monkey-spotting-grove",
+      name: "Monkey Corner",
+      junctionNumber: 10,
+      category: "kids_fun",
+      position: { x: 13, y: 14, gpsLat: -1.2448, gpsLng: 36.8289 },
+      accessibility: { wheelchairAccessible: true, canopyShadePercent: 88, maxGradientPercent: 3, hasSeating: true },
+      popup: {
+        title: "Monkey Corner",
+        summary: "Sykes' monkeys and red duikers frequent this fig grove.",
+        spriteIcon: "monkey",
+        triviaQuestion: {
+          question: "A monkey eyes your snack bag. What should you do?",
+          options: ["Share a banana", "Zip your bag and walk on calmly", "Use camera flash"],
+          correctIndex: 1,
+          funFact: "Human food harms wild primates—let them stick to wild figs and seeds.",
+        },
+        tips: ["Best spotting times: 8–10am and 4–5:30pm."],
+      },
+    },
+    {
+      id: "junction-12-hill",
+      name: "Junction 12 Climb",
+      junctionNumber: 12,
+      category: "runners",
+      position: { x: 13, y: 9, gpsLat: -1.242, gpsLng: 36.8292 },
+      accessibility: { wheelchairAccessible: false, canopyShadePercent: 85, maxGradientPercent: 12.5, hasSeating: false },
+      popup: {
+        title: "Junction 12 · The Climb",
+        summary: "Steep 450m hill push at 12% grade leading down toward the river.",
+        spriteIcon: "runner",
+        tips: ["Gets muddy after rain—watch the inside corner."],
+      },
+    },
+    {
+      id: "waterfall-bench-deck",
+      name: "The Waterfall",
+      junctionNumber: 14,
+      category: "logistics_comfort",
+      position: { x: 15, y: 9, gpsLat: -1.2412, gpsLng: 36.831 },
+      accessibility: { wheelchairAccessible: false, canopyShadePercent: 90, maxGradientPercent: 8, hasSeating: true },
+      popup: {
+        title: "Karura 50ft Waterfall",
+        summary: "Three tiers of water over old volcanic rock. Benches up top, timber bridge below.",
+        spriteIcon: "waterfall",
+        triviaQuestion: {
+          question: "Which river feeds the Karura waterfall?",
+          options: ["Nairobi River", "Karura River", "Athi River"],
+          correctIndex: 1,
+          funFact: "The falls drop 50 feet over ancient volcanic rock into the Karura River.",
+        },
+        tips: ["To skip the steep stairs, view the falls from the upper bench deck."],
+      },
+    },
+    {
+      id: "secret-second-waterfall",
+      name: "Secret 2nd Waterfall",
+      junctionNumber: 15,
+      category: "natural_landmark",
+      position: { x: 15, y: 5, gpsLat: -1.2389, gpsLng: 36.8305 },
+      accessibility: { wheelchairAccessible: false, canopyShadePercent: 96, maxGradientPercent: 10, hasSeating: true },
+      popup: {
+        title: "Secret 2nd Waterfall",
+        summary: "A tranquil upper cascade tucked along the River Gorge Panya between Junction 12 and the Caves.",
+        spriteIcon: "waterfall",
+        tips: ["Best reached via the River Gorge Secret Panya off Junction 12.", "Listen for the quiet rush behind the bamboo bend."],
+      },
+    },
+    {
+      id: "mau-mau-caves",
+      name: "Mau Mau Caves",
+      junctionNumber: 16,
+      category: "kids_fun",
+      position: { x: 18, y: 6, gpsLat: -1.2392, gpsLng: 36.8335 },
+      accessibility: { wheelchairAccessible: false, canopyShadePercent: 95, maxGradientPercent: 11, hasSeating: true },
+      popup: {
+        title: "Mau Mau Caves",
+        summary: "Riverside caves where freedom fighters sheltered in the 1950s.",
+        spriteIcon: "cave",
+        triviaQuestion: {
+          question: "Who won the 2004 Nobel Peace Prize and led the fight to save Karura Forest?",
+          options: ["Wangari Maathai", "Dedan Kimathi", "Eliud Kipchoge"],
+          correctIndex: 0,
+          funFact: "Prof. Wangari Maathai and the Green Belt Movement protected Karura from private grabbers.",
+        },
+        tips: ["Stay on the timber boardwalk along the riverbank."],
+      },
+    },
+    {
+      id: "runner-water-sprint",
+      name: "Water Stop",
+      junctionNumber: 19,
+      category: "runners",
+      position: { x: 18, y: 14, gpsLat: -1.2442, gpsLng: 36.835 },
+      accessibility: { wheelchairAccessible: true, canopyShadePercent: 80, maxGradientPercent: 1, hasSeating: true },
+      popup: {
+        title: "Water Stop & Flat Strip",
+        summary: "Flat 400m murram stretch with a water point and rest bench.",
+        spriteIcon: "water",
+        tips: ["Keep left so faster runners and cyclists can pass safely."],
+      },
+    },
+    {
+      id: "kfeet-playground",
+      name: "KFEET Grounds",
+      junctionNumber: 21,
+      category: "kids_fun",
+      position: { x: 22, y: 14, gpsLat: -1.2435, gpsLng: 36.8388 },
+      accessibility: { wheelchairAccessible: true, canopyShadePercent: 70, maxGradientPercent: 1, hasSeating: true },
+      popup: {
+        title: "KFEET Playground & Amani Garden",
+        summary: "Hedge maze, swings, picnic lawns, education centre, and washrooms.",
+        spriteIcon: "playground",
+        tips: ["Flat stroller-friendly paths connect here from Gate A and Gate C."],
+      },
+    },
+    {
+      id: "bike-rental-repair-hub",
+      name: "Bike Depot",
+      junctionNumber: 23,
+      category: "bike_riders",
+      position: { x: 22, y: 11, gpsLat: -1.2399, gpsLng: 36.8395 },
+      accessibility: { wheelchairAccessible: true, canopyShadePercent: 65, maxGradientPercent: 2, hasSeating: true },
+      popup: {
+        title: "Bike Rental Depot",
+        summary: "Hire mountain bikes and helmets near Gate C. Start of the 12km red cycling loop.",
+        spriteIcon: "bike",
+        tips: ["Helmets are mandatory. Bring ID and M-Pesa for bike hire."],
+      },
+    },
+    {
+      id: "northern-single-track",
+      name: "Ruaka Ridge",
+      junctionNumber: 28,
+      category: "bike_riders",
+      position: { x: 22, y: 6, gpsLat: -1.236, gpsLng: 36.837 },
+      accessibility: { wheelchairAccessible: false, canopyShadePercent: 90, maxGradientPercent: 9.5, hasSeating: false },
+      popup: {
+        title: "Ruaka Ridge Single-Track",
+        summary: "Rolling ridge trail along the northern valley.",
+        spriteIcon: "singletrack",
+        tips: ["Cyclists must yield to walkers on narrow bridges."],
+      },
+    },
+    {
+      id: "gate-c-sharks",
+      name: "Gate C · Sharks Gate",
+      junctionNumber: 24,
+      category: "logistics_comfort",
+      position: { x: 27, y: 11, gpsLat: -1.2384, gpsLng: 36.8421 },
+      accessibility: { wheelchairAccessible: true, canopyShadePercent: 60, maxGradientPercent: 3.5, hasSeating: true },
+      popup: {
+        title: "Gate C · Sharks Gate (Kiambu Rd)",
+        summary: "Kiambu Road entrance with ample parking and quick access to the Bike Depot.",
+        spriteIcon: "parking",
+        tips: ["Cashless entry only (M-Pesa / card)."],
+      },
+    },
+  ],
+};
+
+// ============================================================================
+// 2. TOAST, SOUND, DISTANCE/ETA, EAT SUNSET LOGIC & M-PESA CALCULATOR
+// ============================================================================
+let toastTimer = null;
+export function showToast(message) {
+  const pill = document.getElementById("toastPill");
+  const text = document.getElementById("toastMsg");
+  if (!pill || !text) return;
+  text.textContent = message;
+  pill.classList.remove("opacity-0");
+  pill.classList.add("opacity-100");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    pill.classList.remove("opacity-100");
+    pill.classList.add("opacity-0");
+  }, 2400);
+}
+
+function playForestChime(freq = 587.33) {
+  if (!AppState.soundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.2, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.22);
+    setTimeout(() => ctx.close().catch(() => {}), 300);
+  } catch {}
+}
+
+function awardXp(amount) {
+  AppState.user.xp += amount;
+  AppState.user.totalXp += amount;
+  while (AppState.user.xp >= 500) {
+    AppState.user.level += 1;
+    AppState.user.xp -= 500;
+  }
+  savePersistedProgress();
+  syncUserBadgesAndProfileDOM();
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function getWalkedKm() {
+  return ((AppState.tilesWalked * METERS_PER_TILE) / 1000).toFixed(1);
+}
+
+function getEffectiveSteps() {
+  const sensorSteps = Math.round(AppState.stepCounter?.steps || 0);
+  const walkedMeters = AppState.tilesWalked * METERS_PER_TILE;
+  const distSteps = metersToSteps(walkedMeters);
+  return Math.max(sensorSteps, distSteps);
+}
+
+function getElapsedWalkMinutes() {
+  const diffMin = Math.round((Date.now() - (AppState.walkStartedAt || Date.now())) / 60000);
+  const estWalkMin = Math.round((Number(getWalkedKm()) / WALK_SPEED_KMH) * 60);
+  return Math.max(1, diffMin, estWalkMin);
+}
+
+function getActiveTrailName() {
+  const filter = AppState.activeRouteFilter;
+  const routes = AppState.mapData?.routes || FALLBACK_MAP_DATA.routes;
+  const matched = routes.find((r) => r.id === filter);
+  if (matched) return matched.name;
+  if (AppState.visitedPois.has("mau-mau-caves")) return "10km Caves Trail";
+  if (AppState.visitedPois.has("northern-single-track")) return "12km Cycling Track";
+  if (AppState.visitedPois.has("sigiria-gate")) return "15km Perimeter Loop";
+  return "5km Waterfall Loop";
+}
+
+export function computeRouteMetrics(stepCount) {
+  const meters = Math.max(0, stepCount * METERS_PER_TILE);
+  const km = meters / 1000;
+  const minutes = Math.max(1, Math.round((km / WALK_SPEED_KMH) * 60));
+  const distLabel = meters < 1000 ? `${Math.round(meters)} m` : `${km.toFixed(2)} km`;
+  return { meters, km, minutes, distLabel };
+}
+
+/**
+ * Requirement 2: East Africa Time (EAT, UTC+3) Sunset & 18:00 Gate Closing Countdown.
+ * Karura Forest gates close strictly at 18:00 EAT (last entry 17:30 EAT).
+ * Active warning window: 17:00 EAT – 18:30 EAT (or when `?sunset=1` is set).
+ */
+export function computeEatGateStatus(nowDate = new Date(), forceSimulate = false) {
+  const eatMs = nowDate.getTime() + 3 * 60 * 60 * 1000;
+  const eat = new Date(eatMs);
+  const hours = eat.getUTCHours();
+  const mins = eat.getUTCMinutes();
+  const totalMinutes = hours * 60 + mins;
+  const closeMinutes = 18 * 60; // 18:00 EAT = 1080
+  const warningStart = 17 * 60; // 17:00 EAT = 1020
+
+  if (forceSimulate) {
+    return {
+      showAlert: true,
+      minutesUntilClose: 35,
+      isClosed: false,
+      bannerText: "Gates close at 18:00 EAT · 35 min left",
+    };
+  }
+
+  if (totalMinutes >= warningStart && totalMinutes < closeMinutes) {
+    const minutesUntilClose = closeMinutes - totalMinutes;
+    return {
+      showAlert: true,
+      minutesUntilClose,
+      isClosed: false,
+      bannerText: `Gates close at 18:00 EAT · ${minutesUntilClose} min left`,
+    };
+  }
+
+  if (totalMinutes >= closeMinutes && totalMinutes <= closeMinutes + 60) {
+    return {
+      showAlert: true,
+      minutesUntilClose: 0,
+      isClosed: true,
+      bannerText: "Karura Gates closed (18:00 EAT) · Proceed to exit gate",
+    };
+  }
+
+  return {
+    showAlert: false,
+    minutesUntilClose: Math.max(0, closeMinutes - totalMinutes),
+    isClosed: totalMinutes >= closeMinutes || totalMinutes < 6 * 60,
+    bannerText: "",
+  };
+}
+
+/**
+ * Finds the nearest exit gate (Gate A, Gate C or Sigiria) by walking distance along the trail curves.
+ */
+export function findNearestExitGate(net, markers, pos) {
+  const exitMarkers = (markers || []).filter((m) => EXIT_GATE_IDS.includes(m.id));
+  const from = snapToNetwork(net, pos.x, pos.y);
+  let bestGate = exitMarkers[0] || null;
+  let bestRoute = null;
+  for (const gate of exitMarkers) {
+    const to = snapToNetwork(net, gate.position.x + 0.5, gate.position.y + 0.5);
+    const route = routeBetween(net, from, to);
+    if (route && (!bestRoute || route.length < bestRoute.length)) {
+      bestRoute = route;
+      bestGate = gate;
+    }
+  }
+  return { gate: bestGate, route: bestRoute };
+}
+
+/** Walking length in tiles between two tile-unit points along the trails, or null. */
+export function estimateRouteTiles(from, to) {
+  const net = AppState.net;
+  if (!net) return null;
+  const route = routeBetween(net, snapToNetwork(net, from.x, from.y), snapToNetwork(net, to.x, to.y));
+  return route ? route.length : null;
+}
+
+/**
+ * Requirement 3: Cashless Gate Entry & Bike Hire Calculator (Official KFS/FKF Rates).
+ */
+export function calculateGatePassTotal(passState = AppState.gatePass) {
+  const tierRates = KFS_RATES[passState.tier] || KFS_RATES.citizen;
+  const adultsTotal = Math.max(0, passState.adults) * tierRates.adult;
+  const childrenTotal = Math.max(0, passState.children) * tierRates.child;
+  const dogsTotal = Math.max(0, passState.dogs) * KFS_RATES.dog;
+  const carsTotal = Math.max(0, passState.cars) * KFS_RATES.car;
+  const bikesTotal = Math.max(0, passState.bikes) * KFS_RATES.bike;
+  const totalKes = adultsTotal + childrenTotal + dogsTotal + carsTotal + bikesTotal;
+
+  return {
+    tierLabel: tierRates.label,
+    adultRate: tierRates.adult,
+    childRate: tierRates.child,
+    totalKes,
+    mpesaSummary: `Paybill: ${KFS_RATES.paybill} | Acc: ${KFS_RATES.account} | Amount: KES ${totalKes}`,
+  };
+}
+
+// ============================================================================
+// 3. ORGANIC POLAROID / FOREST STAMP-CARD POSTCARD GENERATOR
+//    Strictly Cozy Forest Palette: Mint (#a7f3d0), Sand (#e9d8a6),
+//    Leaf (#2d9d5c), Amber (#f59e0b), Deep Forest (#0a140d / #132216)
+// ============================================================================
+export function renderFinisherPostcard() {
+  const canvas = document.getElementById("finisherCardCanvas");
+  if (!canvas) return null;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Deep Forest Canvas Backdrop
+  ctx.fillStyle = "#0a140d";
+  ctx.fillRect(0, 0, W, H);
+
+  // Warm Sand Organic Polaroid / Stamp-Card Frame
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 8;
+  ctx.fillStyle = "#e9d8a6";
+  ctx.beginPath();
+  ctx.roundRect(14, 10, W - 28, H - 20, 22);
+  ctx.fill();
+  ctx.restore();
+
+  // Inner Photo Well (Deep Forest Canopy Map)
+  const wellX = 28;
+  const wellY = 24;
+  const wellW = W - 56;
+  const wellH = 220;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(wellX, wellY, wellW, wellH, 16);
+  ctx.clip();
+
+  const wellGrad = ctx.createLinearGradient(wellX, wellY, wellX, wellY + wellH);
+  wellGrad.addColorStop(0, "#132216");
+  wellGrad.addColorStop(1, "#0a140d");
+  ctx.fillStyle = wellGrad;
+  ctx.fillRect(wellX, wellY, wellW, wellH);
+
+  const scaleX = wellW / GRID_W;
+  const scaleY = wellH / GRID_H;
+  const data = AppState.mapData || FALLBACK_MAP_DATA;
+
+  // Soft Mint & Leaf Trail Curves inside Polaroid Well
+  for (const r of data.routes || []) {
+    ctx.strokeStyle = "rgba(167, 243, 208, 0.25)";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    r.waypoints.forEach((pt, k) => {
+      const px = wellX + (pt.x + 0.5) * scaleX;
+      const py = wellY + (pt.y + 0.5) * scaleY;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  }
+
+  // Player's Walked Trail Path in Warm Amber (#f59e0b)
+  if (AppState.walkHistory.length > 1) {
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    AppState.walkHistory.forEach((pt, k) => {
+      const px = wellX + pt.x * scaleX;
+      const py = wellY + pt.y * scaleY;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  }
+
+  // Visited & Unvisited Junction Dots
+  for (const m of data.markers || []) {
+    const px = wellX + (m.position.x + 0.5) * scaleX;
+    const py = wellY + (m.position.y + 0.5) * scaleY;
+    const visited = AppState.visitedPois.has(m.id);
+    ctx.fillStyle = visited ? "#2d9d5c" : "#e9d8a6";
+    ctx.beginPath();
+    ctx.arc(px, py, visited ? 4.5 : 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Top-Left Polaroid Pill Tag: "Karura Explorer"
+  ctx.fillStyle = "rgba(19, 34, 22, 0.92)";
+  ctx.strokeStyle = "#2d9d5c";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(wellX + 12, wellY + 12, 168, 28, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#a7f3d0";
+  ctx.font = "800 12px 'Nunito', sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("🌲 Karura Explorer", wellX + 24, wellY + 26);
+
+  // Top-Right Trail Loop Tag
+  const trailLabel = getActiveTrailName();
+  ctx.font = "700 11px 'Space Mono', monospace";
+  const tW = ctx.measureText(trailLabel).width + 24;
+  ctx.fillStyle = "rgba(19, 34, 22, 0.92)";
+  ctx.strokeStyle = "#a7f3d0";
+  ctx.beginPath();
+  ctx.roundRect(wellX + wellW - tW - 12, wellY + 12, tW, 28, 14);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#e9d8a6";
+  ctx.fillText(trailLabel, wellX + wellW - tW, wellY + 26);
+
+  ctx.restore();
+
+  // Bottom Polaroid Caption Area on Warm Sand (#e9d8a6)
+  const capY = wellY + wellH + 22;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+
+  ctx.fillStyle = "#0a140d";
+  ctx.font = "900 22px 'Nunito', sans-serif";
+  ctx.fillText(AppState.user.name.slice(0, 22), wellX + 4, capY + 6);
+
+  ctx.fillStyle = "#2d9d5c";
+  ctx.font = "800 13px 'Quicksand', sans-serif";
+  ctx.fillText("Captured the moment! · Karura Forest", wellX + 4, capY + 26);
+
+  // Organic Inline Stamp Metrics (Distance · Steps · Time · Badges)
+  const unlockedCount = AppState.badges.filter((b) => b.unlocked).length;
+  const metricsLine = `${getWalkedKm()} km  ·  ${getEffectiveSteps().toLocaleString()} steps  ·  ${getElapsedWalkMinutes()} min  ·  ${unlockedCount}/${AppState.badges.length} badges`;
+  ctx.fillStyle = "#132216";
+  ctx.font = "700 12px 'Space Mono', monospace";
+  ctx.fillText(metricsLine, wellX + 4, capY + 48);
+
+  // Tilted Circular Forest Postage Stamp on Right Side
+  ctx.save();
+  ctx.translate(W - 86, capY + 22);
+  ctx.rotate(-0.14);
+  ctx.fillStyle = "#132216";
+  ctx.strokeStyle = "#2d9d5c";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 36, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.setLineDash([3, 3]);
+  ctx.strokeStyle = "#f59e0b";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 30, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#a7f3d0";
+  ctx.font = "900 9px 'Space Mono', monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("KARURA", 0, -6);
+  ctx.fillStyle = "#f59e0b";
+  ctx.font = "900 10px 'Nunito', sans-serif";
+  ctx.fillText("EXPLORER", 0, 6);
+  ctx.fillStyle = "#e9d8a6";
+  ctx.font = "700 8px 'Space Mono', monospace";
+  ctx.fillText(new Date().toISOString().slice(0, 10), 0, 18);
+  ctx.restore();
+
+  return canvas;
+}
+
+export async function downloadOrShareFinisherCard() {
+  const canvas = renderFinisherPostcard();
+  if (!canvas) return;
+
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) {
+    showToast("Could not generate PNG card");
+    return;
+  }
+
+  const fileName = `karura-quest-${new Date().toISOString().slice(0, 10)}.png`;
+  const file = new File([blob], fileName, { type: "image/png" });
+  const shareText = `${AppState.user.name} completed ${getActiveTrailName()} (${getWalkedKm()} km, ${getEffectiveSteps().toLocaleString()} steps) in Karura Forest! #KaruraQuest`;
+
+  if (
+    typeof navigator !== "undefined" &&
+    typeof navigator.canShare === "function" &&
+    navigator.canShare({ files: [file] })
+  ) {
+    try {
+      await navigator.share({
+        title: "Karura Quest · Explorer Stamp Card",
+        text: shareText,
+        files: [file],
+      });
+      showToast("Shared Explorer Stamp Card!");
+      return;
+    } catch {}
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  showToast("Downloaded Explorer Stamp Card PNG!");
+}
+
+// ============================================================================
+// 4. SPA ROUTER, NATIVE DIALOGS (ICE & RECOMMENDER) & SHEETS
+// ============================================================================
+const ICE_STORAGE_KEY = "kq:ice_phone";
+
+export function getLocalIcePhone() {
+  try {
+    return (localStorage.getItem(ICE_STORAGE_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+export function setLocalIcePhone(raw) {
+  const clean = String(raw || "")
+    .replace(/[^\d+\s()-]/g, "")
+    .trim()
+    .slice(0, 24);
+  try {
+    if (clean) localStorage.setItem(ICE_STORAGE_KEY, clean);
+    else localStorage.removeItem(ICE_STORAGE_KEY);
+  } catch {}
+  return clean;
+}
+
+export function highlightJournalTabDot(show = true) {
+  const dot = document.getElementById("nav-journal-dot");
+  if (dot) dot.hidden = !show;
+}
+
+export function navigateTo(target) {
+  closeBadgeModal();
+  closeFinishModal();
+  closeGatePassModal();
+  closeSosModal();
+  closeRecommenderModal();
+
+  if (target === "party") {
+    showMainView("map");
+    closePoiSheet();
+    openPartySheet();
+    setActiveNavTab("party");
+    return;
+  }
+
+  if (target === "journal") {
+    highlightJournalTabDot(false);
+  }
+
+  closePartySheet();
+  closePoiSheet();
+  showMainView(target);
+  setActiveNavTab(target === "ranger" ? "journal" : target);
+}
+
+function showMainView(viewName) {
+  AppState.currentView = viewName;
+  const views = document.querySelectorAll(".spa-view");
+  views.forEach((sec) => {
+    const isActive = sec.getAttribute("data-view") === viewName;
+    sec.hidden = !isActive;
+    sec.classList.toggle("hidden", !isActive);
+  });
+
+  const bottomNav = document.getElementById("bottom-nav");
+  if (bottomNav) {
+    const hideNav = viewName === "splash";
+    bottomNav.hidden = hideNav;
+    bottomNav.classList.toggle("hidden", hideNav);
+  }
+
+  if (viewName === "map") {
+    window.dispatchEvent(new Event("resize"));
+  } else if (viewName === "badges") {
+    syncUserBadgesAndProfileDOM();
+    renderBadgesGrid();
+  } else if (viewName === "ranger") {
+    renderRangerHazardList();
+  }
+}
+
+function setActiveNavTab(activeKey) {
+  document.querySelectorAll("#bottom-nav .nav-tab").forEach((btn) => {
+    const isMatch = btn.getAttribute("data-nav") === activeKey;
+    btn.classList.toggle("text-[#f59e0b]", isMatch);
+    btn.classList.toggle("font-bold", isMatch);
+    btn.classList.toggle("text-[#a7f3d0]/75", !isMatch);
+    if (isMatch) btn.setAttribute("aria-current", "page");
+    else btn.removeAttribute("aria-current");
+  });
+}
+
+export function openPartySheet() {
+  closePoiSheet();
+  closeFinishModal();
+  closeGatePassModal();
+  AppState.partySheetOpen = true;
+  const sheet = document.getElementById("partySheet");
+  const backdrop = document.getElementById("sheetBackdrop");
+  backdrop?.classList.remove("pointer-events-none", "opacity-0");
+  backdrop?.classList.add("opacity-100");
+  sheet?.classList.remove("translate-y-full");
+  setActiveNavTab("party");
+}
+
+export function closePartySheet() {
+  AppState.partySheetOpen = false;
+  const sheet = document.getElementById("partySheet");
+  const backdrop = document.getElementById("sheetBackdrop");
+  sheet?.classList.add("translate-y-full");
+  backdrop?.classList.remove("opacity-100");
+  backdrop?.classList.add("opacity-0", "pointer-events-none");
+  if (AppState.currentView === "map") setActiveNavTab("map");
+}
+
+export function openPoiSheet(poi, playerTile = { x: 4.5, y: 18.5 }) {
+  closePartySheet();
+  closeFinishModal();
+  closeGatePassModal();
+  AppState.selectedPoi = poi;
+  AppState.poiSheetOpen = true;
+  populatePoiSheetDOM(poi, playerTile);
+
+  const sheet = document.getElementById("poiSheet");
+  const backdrop = document.getElementById("poiBackdrop");
+  backdrop?.classList.remove("pointer-events-none", "opacity-0");
+  backdrop?.classList.add("opacity-100");
+  sheet?.classList.remove("translate-y-full");
+}
+
+export function closePoiSheet() {
+  AppState.poiSheetOpen = false;
+  const sheet = document.getElementById("poiSheet");
+  const backdrop = document.getElementById("poiBackdrop");
+  sheet?.classList.add("translate-y-full");
+  backdrop?.classList.remove("opacity-100");
+  backdrop?.classList.add("opacity-0", "pointer-events-none");
+}
+
+export function openFinishModal() {
+  closePartySheet();
+  closePoiSheet();
+  closeGatePassModal();
+  AppState.finishModalOpen = true;
+  const modal = document.getElementById("finish-modal");
+  if (!modal) return;
+
+  const unlockedBadges = AppState.badges.filter((b) => b.unlocked);
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  setTxt("finish-trail-val", getActiveTrailName());
+  setTxt("finish-dist-val", `${getWalkedKm()} km`);
+  setTxt("finish-time-val", `${getElapsedWalkMinutes()} min`);
+  setTxt("finish-steps-val", getEffectiveSteps().toLocaleString());
+  setTxt("finish-jct-val", `${unlockedBadges.length} / ${AppState.badges.length}`);
+  setTxt("finish-xp-val", `${AppState.user.totalXp} XP`);
+
+  const badgeStrip = document.getElementById("finish-badges-list");
+  if (badgeStrip) {
+    badgeStrip.replaceChildren();
+    unlockedBadges.forEach((b) => {
+      const chip = document.createElement("span");
+      chip.className =
+        "shrink-0 px-2.5 py-1 rounded-full bg-[#0a140d] text-[#a7f3d0] font-heading font-bold text-[11px] flex items-center gap-1";
+      chip.innerHTML = `<span aria-hidden="true">${b.icon}</span><span>${b.title}</span>`;
+      badgeStrip.appendChild(chip);
+    });
+  }
+
+  renderFinisherPostcard();
+
+  modal.hidden = false;
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+}
+
+export function closeFinishModal() {
+  AppState.finishModalOpen = false;
+  const modal = document.getElementById("finish-modal");
+  if (modal) {
+    modal.hidden = true;
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+}
+
+export function openGatePassModal() {
+  closePartySheet();
+  closePoiSheet();
+  closeFinishModal();
+  AppState.gatePassModalOpen = true;
+  const modal = document.getElementById("gate-pass-modal");
+  if (!modal) return;
+  syncGatePassModalDOM();
+  modal.hidden = false;
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+}
+
+export function closeGatePassModal() {
+  AppState.gatePassModalOpen = false;
+  const modal = document.getElementById("gate-pass-modal");
+  if (modal) {
+    modal.hidden = true;
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+}
+
+function attachDialogLightDismissFallback(dialog) {
+  if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
+  const outside = (e) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let pressedOutside = false;
+  dialog.addEventListener("pointerdown", (e) => {
+    pressedOutside = outside(e);
+  });
+  dialog.addEventListener("pointerup", (e) => {
+    if (pressedOutside && outside(e)) dialog.close();
+  });
+}
+
+export function syncSosModalDOM() {
+  const ice = getLocalIcePhone();
+  const nameEl = document.getElementById("sosExplorerName");
+  const locEl = document.getElementById("sosLocationLabel");
+  const statusEl = document.getElementById("map-player-status");
+  const numEl = document.getElementById("sosIceNumber");
+  const callLink = document.getElementById("sosCallIceLink");
+  const modalInput = document.getElementById("sosModalIceInput");
+  const splashInput = document.getElementById("icePhoneInput");
+
+  if (nameEl) nameEl.textContent = AppState.user.name || "Explorer";
+  if (locEl && statusEl) locEl.textContent = statusEl.textContent || "Gate A (J1)";
+  if (numEl) numEl.textContent = ice || "No ICE contact saved";
+  if (callLink) {
+    if (ice) {
+      callLink.href = `tel:${ice.replace(/\s+/g, "")}`;
+      callLink.hidden = false;
+    } else {
+      callLink.hidden = true;
+    }
+  }
+  if (modalInput && document.activeElement !== modalInput) modalInput.value = ice;
+  if (splashInput && document.activeElement !== splashInput) splashInput.value = ice;
+}
+
+export function openSosModal() {
+  closePartySheet();
+  closePoiSheet();
+  closeFinishModal();
+  closeGatePassModal();
+  closeRecommenderModal();
+  syncSosModalDOM();
+  const dialog = document.getElementById("sos-modal");
+  if (!dialog) return;
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "");
+  }
+}
+
+export function closeSosModal() {
+  const dialog = document.getElementById("sos-modal");
+  if (!dialog) return;
+  if (typeof dialog.close === "function" && dialog.open) {
+    dialog.close();
+  } else {
+    dialog.removeAttribute("open");
+  }
+}
+
+function initSosModal(mapController) {
+  const dialog = document.getElementById("sos-modal");
+  attachDialogLightDismissFallback(dialog);
+
+  document.getElementById("sosHudBtn")?.addEventListener("click", openSosModal);
+  document.getElementById("close-sos-modal-btn")?.addEventListener("click", closeSosModal);
+
+  document.getElementById("saveSosIceBtn")?.addEventListener("click", () => {
+    const raw = document.getElementById("sosModalIceInput")?.value || "";
+    const saved = setLocalIcePhone(raw);
+    syncSosModalDOM();
+    showToast(saved ? `ICE contact saved on phone: ${saved}` : "ICE contact cleared");
+  });
+
+  document.getElementById("sosRouteExitBtn")?.addEventListener("click", () => {
+    closeSosModal();
+    mapController?.routeToNearestExitGate();
+  });
+}
+
+/**
+ * Detects a wildlife emoji from free-text trail note content.
+ * Exported at module level for unit-testing; also aliased inside initMapController.
+ * @param {string} text
+ * @returns {"🐒"|"🦌"|"🦅"|null}
+ */
+export function extractWildlifeEmoji(text = "") {
+  const raw = String(text || "");
+  if (raw.includes("🐒") || /\b(monkey|monkeys|colobus|sykes|baboon)\b/i.test(raw)) return "🐒";
+  if (raw.includes("🦌") || /\b(duiker|antelope|deer|bushbuck|dik-?dik)\b/i.test(raw)) return "🦌";
+  if (raw.includes("🦅") || /\b(eagle|hawk|kingfisher|hornbill|bird|owl|sunbird)\b/i.test(raw)) return "🦅";
+  return null;
+}
+
+/**
+ * Computes the best Karura trail based on 3 cozy recommender answers:
+ *   who  ∈ { "kids", "dogs", "solo" }
+ *   vibe ∈ { "sweat", "chill", "scenic" }
+ *   time ∈ { "1hr", "2hr" }
+ */
+export function recommendKaruraRoute({ who = "solo", vibe = "scenic", time = "1hr" } = {}) {
+  if (who === "kids" && vibe === "chill") {
+    return {
+      routeId: "benches",
+      focusPoiId: "lily-lake-promenade",
+      name: "Lily Lake Promenade & Benches",
+      badge: "Step-Free · ~2.5 km",
+      reason: "Flat, shady lakeside loop with four benches and easy access to Monkey Corner.",
+    };
+  }
+  if (who === "kids" && time === "2hr") {
+    return {
+      routeId: "route-5km-yellow",
+      focusPoiId: "kfeet-playground",
+      name: "5km Waterfall & KFEET Loop",
+      badge: "5 km · ~1.5–2 hrs",
+      reason: "Family favorite passing Lily Lake, the 50ft Waterfall, and the KFEET hedge maze.",
+    };
+  }
+  if (vibe === "chill" && time === "1hr") {
+    return {
+      routeId: "route-5km-yellow",
+      focusPoiId: "lily-lake-promenade",
+      name: "Lily Lake & 5km Waterfall",
+      badge: "5 km · ~1 hr",
+      reason: "Relaxed shaded murram trail with plenty of benches and river views.",
+    };
+  }
+  if (vibe === "sweat" && time === "2hr") {
+    return {
+      routeId: "route-15km-green",
+      focusPoiId: "junction-12-hill",
+      name: "15km Perimeter Endurance Loop",
+      badge: "15 km · ~2.5 hrs",
+      reason: "Full forest circuit tackling Junction 12 hill climbs, Sigiria ridge, and Ruaka valley.",
+    };
+  }
+  if (vibe === "sweat" && time === "1hr") {
+    return {
+      routeId: "route-10km-blue",
+      focusPoiId: "runner-water-sprint",
+      name: "10km Caves & Sprint Strip",
+      badge: "10 km · ~1 hr brisk",
+      reason: "Fast-paced murram track connecting the Sprint Strip, Junction 12 climb, and Caves.",
+    };
+  }
+  if (who === "dogs" && vibe === "scenic") {
+    return {
+      routeId: "route-10km-blue",
+      focusPoiId: "mau-mau-caves",
+      name: time === "2hr" ? "10km Caves & River Trail" : "5km Waterfall & Panya Loop",
+      badge: time === "2hr" ? "10 km · ~2 hrs" : "5 km · ~1 hr",
+      reason: "Wide leafy trails with shaded water stops and quiet forest corridors.",
+    };
+  }
+  if (who === "solo" && vibe === "scenic") {
+    return time === "2hr"
+      ? {
+          routeId: "route-10km-blue",
+          focusPoiId: "secret-second-waterfall",
+          name: "10km Caves & Secret Waterfall",
+          badge: "10 km · ~2 hrs",
+          reason: "Follow the caves track and slip onto the River Gorge Panya to find the Secret 2nd Falls.",
+        }
+      : {
+          routeId: "panya",
+          focusPoiId: "secret-second-waterfall",
+          name: "Secret 2nd Waterfall Panya",
+          badge: "Hidden Shortcuts · ~1 hr",
+          reason: "Take the quiet Bamboo Culvert & River Gorge Panya past both waterfalls.",
+        };
+  }
+  return {
+    routeId: "route-5km-yellow",
+    focusPoiId: "waterfall-bench-deck",
+    name: "5km Waterfall Loop",
+    badge: "5 km · ~1 hr",
+    reason: "Karura's classic scenic trail past Lily Lake, Monkey Corner, and the 50ft Falls.",
+  };
+}
+
+export function openRecommenderModal() {
+  closePartySheet();
+  closePoiSheet();
+  closeFinishModal();
+  closeGatePassModal();
+  closeSosModal();
+  const dialog = document.getElementById("recommender-modal");
+  if (!dialog) return;
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "");
+  }
+}
+
+export function closeRecommenderModal() {
+  const dialog = document.getElementById("recommender-modal");
+  if (!dialog) return;
+  if (typeof dialog.close === "function" && dialog.open) {
+    dialog.close();
+  } else {
+    dialog.removeAttribute("open");
+  }
+}
+
+function initRouteRecommenderModal(mapController) {
+  const dialog = document.getElementById("recommender-modal");
+  const form = document.getElementById("recommenderForm");
+  if (!dialog || !form) return;
+
+  attachDialogLightDismissFallback(dialog);
+
+  const readAnswers = () => {
+    const fd = new FormData(form);
+    return {
+      who: String(fd.get("recWho") || "solo"),
+      vibe: String(fd.get("recVibe") || "scenic"),
+      time: String(fd.get("recTime") || "1hr"),
+    };
+  };
+
+  const updatePreview = () => {
+    const rec = recommendKaruraRoute(readAnswers());
+    const nameEl = document.getElementById("recommenderMatchName");
+    const badgeEl = document.getElementById("recommenderMatchBadge");
+    const reasonEl = document.getElementById("recommenderMatchReason");
+    if (nameEl) nameEl.textContent = rec.name;
+    if (badgeEl) badgeEl.textContent = rec.badge;
+    if (reasonEl) reasonEl.textContent = rec.reason;
+    return rec;
+  };
+
+  form.addEventListener("change", updatePreview);
+
+  dialog.addEventListener("close", () => {
+    const rv = dialog.returnValue;
+    dialog.returnValue = "";
+    if (rv !== "apply") return;
+    const rec = updatePreview();
+    mapController?.applyRouteRecommendation(rec);
+  });
+
+  document.getElementById("routeRecommenderFab")?.addEventListener("click", () => {
+    updatePreview();
+    openRecommenderModal();
+  });
+
+  updatePreview();
+}
+
+// ============================================================================
+// 5. SPLASH SCREEN & PROFILE SYNC
+// ============================================================================
+function syncUserBadgesAndProfileDOM(nearestJunctionText) {
+  const { name, xp, totalXp, level } = AppState.user;
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  setTxt("splash-player-name", name);
+  setTxt("avatarEmoji", avatarFor(name));
+  setTxt("map-player-name", name);
+  setTxt("map-level-badge", `Lv.${level}`);
+  if (nearestJunctionText) {
+    setTxt("map-player-status", nearestJunctionText);
+  }
+  setTxt("journal-player-name", name);
+  setTxt("badges-player-name", name);
+  setTxt("badges-level-pill", `LVL ${level}`);
+  setTxt("xp-progress-text", `${xp} / 500 XP`);
+  setTxt("total-xp-text", `${totalXp} XP`);
+  setTxt("badges-dist-stat", `${getWalkedKm()} km`);
+
+  const nameInput = document.getElementById("explorerNameInput");
+  if (nameInput && document.activeElement !== nameInput) {
+    nameInput.value = name;
+  }
+
+  const bar = document.getElementById("xp-progress-bar");
+  if (bar) bar.style.width = `${Math.min(100, Math.round((xp / 500) * 100))}%`;
+}
+
+function initSplashAndSession() {
+  loadPersistedProgress();
+  const session = getSession();
+  AppState.user.name = session.name;
+  AppState.profileLocked = !!session.locked;
+  syncUserBadgesAndProfileDOM("Gate A (J1) · Tap to locate me");
+
+  const nameInput = document.getElementById("explorerNameInput");
+  nameInput?.addEventListener("input", () => {
+    const clean = nameInput.value.replace(/[^\p{L}\p{N} '\-]/gu, "").slice(0, 24);
+    if (clean.trim().length >= 2) {
+      AppState.user.name = clean.trim();
+      try { sessionStorage.setItem("kq:name", AppState.user.name); } catch {}
+      if (AppState.profileLocked) saveProfile({ name: AppState.user.name });
+      syncUserBadgesAndProfileDOM();
+    }
+  });
+
+  // Strict Privacy: Emergency Contact (ICE) saved strictly to localStorage (never sent to backend)
+  const iceInput = document.getElementById("icePhoneInput");
+  if (iceInput) {
+    iceInput.value = getLocalIcePhone();
+    iceInput.addEventListener("input", () => {
+      setLocalIcePhone(iceInput.value);
+    });
+  }
+
+  let diceAngle = 0;
+  document.getElementById("rerollNameBtn")?.addEventListener("click", () => {
+    if (AppState.profileLocked) {
+      showToast("Tap the padlock icon to unlock and roll a new name.");
+      return;
+    }
+    const next = rename();
+    AppState.user.name = next.name;
+    diceAngle += 360;
+    const dice = document.getElementById("diceIcon");
+    if (dice) dice.style.transform = `rotate(${diceAngle}deg)`;
+    syncUserBadgesAndProfileDOM();
+    playForestChime(659.25);
+  });
+
+  const modeBtns = document.querySelectorAll("#modeSelector .mode-pill");
+  const enterBtnLabel = document.getElementById("enterForestBtnLabel");
+  modeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.getAttribute("data-mode") || "solo";
+      AppState.explorationMode = mode;
+
+      modeBtns.forEach((b) => {
+        const isSelected = b === btn;
+        b.setAttribute("aria-pressed", String(isSelected));
+        const check = b.querySelector(".mode-check");
+        if (isSelected) {
+          b.className = "mode-pill mode-pill-active btn-gummy rounded-2xl p-3.5 text-left flex flex-col justify-between";
+          if (check) {
+            check.textContent = "check_circle";
+            check.className = "mode-check material-symbols-outlined text-[18px] text-[#2d9d5c] font-black";
+          }
+        } else {
+          b.className = "mode-pill mode-pill-inactive btn-gummy rounded-2xl p-3.5 text-left flex flex-col justify-between";
+          if (check) {
+            check.textContent = "radio_button_unchecked";
+            check.className = "mode-check material-symbols-outlined text-[18px] text-[#9ab8a4]";
+          }
+        }
+      });
+
+      if (enterBtnLabel) {
+        enterBtnLabel.textContent = mode === "party" ? "Open Map & Group Code" : "Open Trail Map";
+      }
+    });
+  });
+
+  const enterBtn = document.getElementById("enterForestBtn");
+  enterBtn?.addEventListener("click", () => {
+    AppState.walkStartedAt = Date.now();
+    playForestChime(523.25);
+    startStepTracking(); // iOS needs the motion permission prompt inside a tap
+    if (AppState.explorationMode === "party") {
+      navigateTo("party");
+    } else {
+      navigateTo("map");
+    }
+  });
+
+  document.querySelectorAll("#bottom-nav .nav-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-nav");
+      if (target) navigateTo(target);
+    });
+  });
+}
+
+// ============================================================================
+// 6. SOCKET.IO GROUP ROOMS, GROUP PINGS & LIVE HAZARD RESOLUTION SYNC
+// ============================================================================
+function initSocketAndPartyLobby(mapController) {
+  function upsertPeer(peer) {
+    if (!peer || !peer.id) return;
+    if (peer.clientId) {
+      for (const [existingId, existingPeer] of AppState.peers.entries()) {
+        if (existingId !== peer.id && existingPeer.clientId === peer.clientId) {
+          AppState.peers.delete(existingId);
+        }
+      }
+    }
+    const gx = Number.isFinite(peer.x) ? peer.x : 4.5;
+    const gy = Number.isFinite(peer.y) ? peer.y : 18.5;
+    const prev = AppState.peers.get(peer.id);
+    AppState.peers.set(peer.id, {
+      id: peer.id,
+      clientId: peer.clientId || null,
+      name: peer.name || "Walker",
+      x: gx,
+      y: gy,
+      rx: prev ? prev.rx : gx,
+      ry: prev ? prev.ry : gy,
+      color: peer.avatarColor || "#ff9800",
+    });
+    mapController.markDirty();
+  }
+
+  /* v2 Release: Tag Mode UI hidden for v1.4 launch polish
+  function updateTagUi() {
+    const toggle = document.getElementById("tagModeToggle");
+    const knob = document.getElementById("tagModeKnob");
+    const label = document.getElementById("tagStatusLabel");
+    const on = AppState.tag.on;
+    toggle?.setAttribute("aria-checked", String(on));
+    if (toggle) toggle.style.backgroundColor = on ? "#f59e0b" : "";
+    if (knob) knob.style.transform = on ? "translateX(20px)" : "";
+    if (!label) return;
+    const sid = AppState.socket?.id;
+    if (!AppState.roomCode || !on) {
+      label.textContent = "Off";
+    } else if (sid && AppState.tag.itId === sid) {
+      label.textContent = "You're IT!";
+    } else {
+      const it = AppState.peers.get(AppState.tag.itId);
+      label.textContent = it ? `${it.name} is IT` : "Live";
+    }
+  }
+  */
+
+  function updatePartyRosterDOM() {
+    const count = AppState.peers.size;
+    const nearbyPill = document.getElementById("nearbyCountPill");
+    const rosterLabel = document.getElementById("partyRosterLabel");
+    const socketBadge = document.getElementById("partySocketBadge");
+    const leaveBtn = document.getElementById("leavePartyBtn");
+    const preview = document.getElementById("partyCodePreview");
+
+    if (!AppState.roomCode) {
+      if (nearbyPill) nearbyPill.textContent = "SOLO";
+      if (socketBadge) socketBadge.textContent = "SOLO";
+      if (leaveBtn) leaveBtn.hidden = true;
+      if (rosterLabel) {
+        rosterLabel.textContent = "Share code to invite";
+      }
+      return;
+    }
+
+    if (preview) {
+      preview.innerHTML = `Room Code: <b class="text-[#f59e0b]">${AppState.roomCode}</b>`;
+    }
+    if (leaveBtn) leaveBtn.hidden = false;
+    if (socketBadge) socketBadge.textContent = `ROOM ${AppState.roomCode}`;
+    if (nearbyPill) {
+      nearbyPill.textContent = count > 0 ? `${count + 1} IN ${AppState.roomCode}` : `ROOM ${AppState.roomCode}`;
+    }
+    if (rosterLabel) {
+      if (count > 0) {
+        const names = [...AppState.peers.values()].map((p) => p.name);
+        rosterLabel.textContent = `With you: ${names.join(", ")}`;
+      } else {
+        rosterLabel.textContent = "Share code to invite";
+      }
+    }
+  }
+
+  function buildJoinPayload(cleanCode) {
+    const p = mapController.getPlayerTile();
+    return {
+      code: cleanCode,
+      clientId: AppState.clientId,
+      name: AppState.user.name,
+      x: p.x,
+      y: p.y,
+      avatarColor: AppState.user.avatarColor,
+    };
+  }
+
+  if (typeof window.io === "function") {
+    const socket = window.io({
+      auth: { name: AppState.user.name, clientId: AppState.clientId },
+      reconnectionDelayMax: 5000,
+    });
+    AppState.socket = socket;
+
+    socket.on("connect", () => {
+      AppState.socketConnected = true;
+      if (AppState.roomCode) {
+        socket.emit("join_room", buildJoinPayload(AppState.roomCode), (res) => {
+          if (res?.ok) {
+            AppState.peers.clear();
+            (res.peers || []).forEach(upsertPeer);
+            updatePartyRosterDOM();
+            mapController.markDirty();
+          }
+        });
+      }
+    });
+
+    socket.on("disconnect", () => {
+      AppState.socketConnected = false;
+    });
+
+    socket.on("peer:join", (peer) => {
+      if (!AppState.roomCode) return;
+      upsertPeer(peer);
+      updatePartyRosterDOM();
+      showToast(`${peer.name} joined room ${AppState.roomCode}`);
+    });
+
+    socket.on("peer:pos", (pos) => {
+      if (!AppState.roomCode) return;
+      const existing = AppState.peers.get(pos.id);
+      if (existing) {
+        existing.x = pos.x;
+        existing.y = pos.y;
+        existing.it = Boolean(pos.it);
+        mapController.markDirty();
+      }
+    });
+
+    socket.on("peer:leave", ({ id }) => {
+      AppState.peers.delete(id);
+      updatePartyRosterDOM();
+      mapController.markDirty();
+    });
+
+    socket.on("peer:ping", (ping) => {
+      if (!AppState.roomCode || !ping) return;
+      AppState.pingBeacons.push({
+        x: Number.isFinite(ping.x) ? ping.x : 4.5,
+        y: Number.isFinite(ping.y) ? ping.y : 18.5,
+        name: ping.name || "Friend",
+        label: ping.label || "Regroup here!",
+        expiresAt: performance.now() + 9000,
+      });
+      playForestChime(783.99);
+      showToast(`📣 ${ping.name}: "${ping.label}"`);
+    });
+
+    socket.on("trail:note", (note) => {
+      if (!note || !note.text) return;
+      AppState.trailNotes.unshift(note);
+      AppState.trailNotes = AppState.trailNotes.slice(0, 30);
+      mapController.markOverlayDirty();
+      if (AppState.currentView === "ranger") renderRangerHazardList();
+    });
+
+    /* v2 Release: Tag Mode socket listener commented out for v1.4 launch polish
+    socket.on("tag:state", (st) => {
+      if (!st) return;
+      const wasOn = AppState.tag.on;
+      AppState.tag = { on: Boolean(st.on), itId: st.itId || null };
+      if (st.passedTo) {
+        try { mapController.spawnTagFx(st.passedFrom, st.passedTo); } catch {}
+        showToast(
+          socket.id === st.passedTo
+            ? `💥 ${st.fromName || "A friend"} tagged you. You are IT!`
+            : `💥 ${st.toName || "A friend"} is now IT!`,
+        );
+      } else if (st.on && !wasOn) {
+        showToast(socket.id === st.itId ? "Tag started. You are IT!" : "Tag started! Run!");
+      } else if (!st.on && wasOn) {
+        showToast("Tag ended");
+      }
+    });
+    */
+
+    // Requirement 1: Real-time Ranger hazard resolution update on map pins
+    socket.on("trail:note_resolved", ({ id, resolved, resolvedAt }) => {
+      const target = AppState.trailNotes.find((n) => Number(n.id) === Number(id));
+      if (target) {
+        target.resolved = Boolean(resolved);
+        target.resolvedAt = resolvedAt || new Date().toISOString();
+      }
+      mapController.markOverlayDirty();
+      if (AppState.currentView === "ranger") renderRangerHazardList();
+      showToast("🛡️ KFEET Rangers resolved a trail hazard");
+    });
+  }
+
+  function emitJoinRoom(rawCode) {
+    const clean = String(rawCode || "KARU")
+      .replace(/[^a-zA-Z]/g, "")
+      .toUpperCase()
+      .slice(0, 4)
+      .padEnd(4, "A");
+
+    AppState.roomCode = clean;
+    AppState.peers.clear();
+
+    const preview = document.getElementById("partyCodePreview");
+    if (preview) {
+      preview.innerHTML = `Room Code: <b class="text-[#ff9800]">${clean}</b>`;
+    }
+
+    const socialBadge = AppState.badges.find((b) => b.id === "trail-party");
+    if (socialBadge && !socialBadge.unlocked) {
+      socialBadge.unlocked = true;
+      socialBadge.progressText = `Room ${clean}`;
+      awardXp(150);
+      renderBadgesGrid();
+    }
+
+    const payload = buildJoinPayload(clean);
+
+    if (AppState.socket && AppState.socket.connected) {
+      AppState.socket.emit("join_room", payload, (res) => {
+        if (res?.ok) {
+          AppState.peers.clear();
+          (res.peers || []).forEach(upsertPeer);
+          updatePartyRosterDOM();
+          mapController.markDirty();
+          showToast(`Joined group room ${res.code}`);
+        } else {
+          updatePartyRosterDOM();
+          showToast(res?.error || `Joined room ${clean}`);
+        }
+        setTimeout(closePartySheet, 450);
+      });
+    } else {
+      updatePartyRosterDOM();
+      showToast(`Room ${clean} set (offline)`);
+      setTimeout(closePartySheet, 450);
+    }
+  }
+
+  function leaveCurrentRoom() {
+    if (AppState.socket?.connected && AppState.roomCode) {
+      AppState.socket.emit("room:leave", {});
+    }
+    AppState.roomCode = null;
+    AppState.peers.clear();
+    AppState.tag = { on: false, itId: null };
+    updatePartyRosterDOM();
+    mapController.markDirty();
+    showToast("Left group room · Walking solo");
+  }
+
+  document.getElementById("openPartyBtn")?.addEventListener("click", openPartySheet);
+  document.getElementById("closePartyBtn")?.addEventListener("click", closePartySheet);
+  document.getElementById("sheetBackdrop")?.addEventListener("click", closePartySheet);
+  document.getElementById("sheetHandle")?.addEventListener("click", closePartySheet);
+  document.getElementById("leavePartyBtn")?.addEventListener("click", leaveCurrentRoom);
+
+  const tiles = Array.from(document.querySelectorAll(".code-tile"));
+  const getTileCode = () => tiles.map((t) => t.value.trim().toUpperCase() || "A").join("");
+
+  tiles.forEach((tile, index) => {
+    tile.addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/[^a-zA-Z]/g, "").toUpperCase();
+      if (e.target.value.length === 1 && index < tiles.length - 1) {
+        tiles[index + 1].focus();
+      }
+      const preview = document.getElementById("partyCodePreview");
+      if (preview) preview.innerHTML = `Room Code: <b class="text-[#ff9800]">${getTileCode()}</b>`;
+    });
+    tile.addEventListener("keydown", (e) => {
+      if (e.key === "Backspace" && !tile.value && index > 0) {
+        tiles[index - 1].focus();
+      }
+    });
+  });
+
+  document.getElementById("jumpInBtn")?.addEventListener("click", () => {
+    emitJoinRoom(getTileCode());
+  });
+
+  document.getElementById("shareRoomLinkBtn")?.addEventListener("click", async () => {
+    const code = AppState.roomCode || getTileCode();
+    if (!AppState.roomCode) emitJoinRoom(code);
+    const inviteUrl = `${window.location.origin}/?room=${code}`;
+    const shareData = {
+      title: `Join my Karura Forest Group (${code})`,
+      text: `Walk with ${AppState.user.name} on Karura Quest! Room code: ${code}`,
+      url: inviteUrl,
+    };
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch {}
+    }
+    try {
+      await navigator.clipboard?.writeText(inviteUrl);
+      showToast(`Invite link copied: ?room=${code}`);
+    } catch {
+      showToast(`Share room code: ${code}`);
+    }
+  });
+
+  document.querySelectorAll(".group-ping-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const label = btn.getAttribute("data-ping") || "Regroup here!";
+      const code = AppState.roomCode || getTileCode();
+      if (!AppState.roomCode) emitJoinRoom(code);
+      const p = mapController.getPlayerTile();
+      AppState.pingBeacons.push({
+        x: p.x,
+        y: p.y,
+        name: AppState.user.name,
+        label,
+        expiresAt: performance.now() + 9000,
+      });
+      if (AppState.socket?.connected) {
+        AppState.socket.emit("room:ping", { x: p.x, y: p.y, label });
+      }
+      closePartySheet();
+      showToast(`Sent group beacon: "${label}"`);
+    });
+  });
+
+  const nfcBtn = document.getElementById("nfcBumpBtn");
+  const nfcStatus = document.getElementById("nfcStatusLabel");
+  nfcBtn?.addEventListener("click", async () => {
+    const code = getTileCode();
+    if ("NDEFReader" in window && window.isSecureContext) {
+      try {
+        if (nfcStatus) nfcStatus.textContent = "SCANNING";
+        const ndef = new window.NDEFReader();
+        await ndef.scan();
+        ndef.onreading = (event) => {
+          for (const record of event.message.records) {
+            const decoded = new TextDecoder().decode(record.data).trim().toUpperCase();
+            const match = decoded.match(/[A-Z]{4}/);
+            if (match) {
+              emitJoinRoom(match[0]);
+              return;
+            }
+          }
+        };
+        await ndef.write({ records: [{ recordType: "text", data: code }] }).catch(() => {});
+        emitJoinRoom(code);
+      } catch {
+        emitJoinRoom(code);
+      }
+    } else {
+      emitJoinRoom(code);
+    }
+  });
+
+  /* v2 Release: Tag Mode toggle hidden for v1.4 launch polish
+  document.getElementById("tagModeToggle")?.addEventListener("click", () => {
+    if (!AppState.roomCode) {
+      showToast("Join a group first to play Tag.");
+      return;
+    }
+    if (!AppState.socket?.connected) {
+      showToast("You're offline. Tag needs a connection.");
+      return;
+    }
+    AppState.socket.emit("tag:toggle", { on: !AppState.tag.on }, (res) => {
+      if (res && !res.ok) showToast(res.error || "Couldn't change Tag mode");
+    });
+  });
+  */
+
+  updatePartyRosterDOM();
+}
+
+// ============================================================================
+// 7. JUNCTION / POI SHEET & M-PESA GATE PASS MODAL
+// ============================================================================
+function populatePoiSheetDOM(poi, playerTile = { x: 4.5, y: 18.5 }) {
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  setTxt("poi-junction", `JCT-${String(poi.junctionNumber || 1).padStart(2, "0")}`);
+  setTxt("poi-category-badge", String(poi.category || "trail").replace(/_/g, " ").toUpperCase());
+  setTxt("poi-title", poi.popup?.title || poi.name);
+  setTxt("poi-summary", poi.popup?.summary || "");
+
+  if (AppState.net && poi.position) {
+    const tiles = estimateRouteTiles(playerTile, { x: poi.position.x + 0.5, y: poi.position.y + 0.5 });
+    if (tiles == null) {
+      setTxt("poi-nav-eta", "No trail route found");
+    } else if (tiles <= 0.3) {
+      setTxt("poi-nav-eta", "You are here");
+    } else {
+      const { distLabel, minutes } = computeRouteMetrics(tiles);
+      setTxt("poi-nav-eta", `${distLabel} · ~${minutes} min (5km/h)`);
+    }
+  }
+
+  const gatePassBtn = document.getElementById("poi-gatepass-btn");
+  if (gatePassBtn) {
+    gatePassBtn.hidden = !GATE_PASS_POI_IDS.has(poi.id);
+  }
+
+  const captureBtn = document.getElementById("poi-capture-btn");
+  if (captureBtn) captureBtn.hidden = !AppState.visitedPois.has(poi.id);
+
+  const a11y = poi.accessibility || {};
+  setTxt("poi-shade", `${a11y.canopyShadePercent ?? 80}%`);
+  setTxt("poi-access", a11y.wheelchairAccessible ? "Step-Free" : "Steep / Steps");
+  setTxt("poi-slope", `${a11y.maxGradientPercent ?? 3}% Grade`);
+  setTxt("poi-benches", a11y.hasSeating ? "Yes" : "No");
+
+  const tipsBox = document.getElementById("poi-tips-box");
+  const tipsList = document.getElementById("poi-tips-list");
+  const tips = poi.popup?.tips || [];
+  if (tipsBox && tipsList) {
+    if (tips.length > 0) {
+      tipsBox.hidden = false;
+      tipsList.replaceChildren();
+      tips.forEach((tip) => {
+        const li = document.createElement("li");
+        li.textContent = tip;
+        tipsList.appendChild(li);
+      });
+    } else {
+      tipsBox.hidden = true;
+    }
+  }
+
+  const triviaCard = document.getElementById("poi-trivia-card");
+  const qEl = document.getElementById("poi-trivia-question");
+  const optsContainer = document.getElementById("trivia-options-container");
+  const factEl = document.getElementById("poi-trivia-fact");
+  const tq = poi.popup?.triviaQuestion;
+
+  if (tq && triviaCard && qEl && optsContainer && factEl) {
+    triviaCard.hidden = false;
+    qEl.textContent = tq.question;
+    factEl.textContent = "";
+    optsContainer.replaceChildren();
+
+    tq.options.forEach((optionText, idxNum) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className =
+        "btn-gummy w-full text-left px-3 py-2 rounded-xl bg-[#0a140d] border border-[#2b4d35] text-[#ecfdf5] text-xs font-bold flex items-center justify-between";
+      btn.textContent = optionText;
+
+      btn.addEventListener("click", () => {
+        const isCorrect = idxNum === tq.correctIndex;
+        if (isCorrect) {
+          btn.className =
+            "w-full text-left px-3 py-2 rounded-xl bg-[#166534] border border-[#22c55e] text-[#ecfdf5] text-xs font-extrabold flex items-center justify-between";
+          factEl.textContent = tq.funFact || "Correct!";
+          if (!AppState.answeredTrivia.has(poi.id)) {
+            AppState.answeredTrivia.add(poi.id);
+            awardXp(50);
+            showToast("+50 XP · Trivia answered");
+          }
+        } else {
+          btn.className =
+            "w-full text-left px-3 py-2 rounded-xl bg-[#2e1010] border border-[#ef4444]/60 text-red-200 text-xs font-bold flex items-center justify-between";
+          factEl.textContent = "Try another option.";
+        }
+      });
+      optsContainer.appendChild(btn);
+    });
+  } else if (triviaCard) {
+    triviaCard.hidden = true;
+  }
+
+  const markBtn = document.getElementById("mark-visited-btn");
+  if (markBtn) {
+    renderMarkVisitedButton(markBtn, AppState.visitedPois.has(poi.id));
+  }
+}
+
+function renderMarkVisitedButton(markBtn, visited) {
+  if (visited) {
+    markBtn.className =
+      "btn-gummy btn-matte-tile touch-target-44 h-12 px-4 rounded-2xl text-[#a7f3d0] font-heading font-black text-sm flex items-center justify-center gap-1.5";
+    markBtn.innerHTML = `<span class="material-symbols-outlined text-[19px] text-[#2d9d5c]" aria-hidden="true">verified</span><span>Checked In</span>`;
+  } else {
+    markBtn.className =
+      "btn-gummy btn-matte-amber touch-target-44 h-12 px-4 rounded-2xl font-heading font-black text-sm flex items-center justify-center gap-1.5";
+    markBtn.innerHTML = `<span class="material-symbols-outlined text-[19px]" aria-hidden="true">check_circle</span><span>Check In</span>`;
+  }
+}
+
+function unlockBadgeForPoi(poiId) {
+  const map = {
+    "gate-a-limuru": { id: "gate-a-starter", text: "JCT-01 Visited", xp: 100 },
+    "lily-lake-promenade": { id: "lily-lake-walker", text: "JCT-07 Visited", xp: 150 },
+    "waterfall-bench-deck": { id: "waterfall-hiker", text: "JCT-14 Visited", xp: 200 },
+    "secret-second-waterfall": { id: "secret-waterfall-finder", text: "JCT-15 Discovered", xp: 250 },
+    "mau-mau-caves": { id: "mau-mau-caves", text: "JCT-16 Visited", xp: 250 },
+    "monkey-spotting-grove": { id: "colobus-guard", text: "JCT-10 Visited", xp: 150 },
+  };
+  const entry = map[poiId];
+  if (!entry) return;
+  const b = AppState.badges.find((x) => x.id === entry.id);
+  if (b && !b.unlocked) {
+    b.unlocked = true;
+    b.progressText = entry.text;
+    awardXp(entry.xp);
+  }
+  renderBadgesGrid();
+  syncUserBadgesAndProfileDOM();
+}
+
+function syncGatePassModalDOM() {
+  const gp = AppState.gatePass;
+  const calc = calculateGatePassTotal(gp);
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  setTxt("feeAdultRateLabel", `KES ${calc.adultRate} each`);
+  setTxt("feeChildRateLabel", `KES ${calc.childRate} each`);
+  setTxt("feeAdultsCount", String(gp.adults));
+  setTxt("feeChildrenCount", String(gp.children));
+  setTxt("feeDogsCount", String(gp.dogs));
+  setTxt("feeCarsCount", String(gp.cars));
+  setTxt("feeBikesCount", String(gp.bikes));
+  setTxt("gatePassTotalText", `KES ${calc.totalKes.toLocaleString()}`);
+
+  document.querySelectorAll("#feeTierGroup .fee-tier-btn").forEach((btn) => {
+    const active = btn.getAttribute("data-tier") === gp.tier;
+    btn.className = active
+      ? "fee-tier-btn btn-gummy py-2 px-2 rounded-xl bg-[#22c55e] text-[#0a140d] font-heading font-black text-xs"
+      : "fee-tier-btn btn-gummy py-2 px-2 rounded-xl bg-[#0a140d] border border-[#2b4d35] text-[#e9d8a6] font-heading font-bold text-xs";
+  });
+}
+
+function initGatePassCalculatorModal() {
+  document.getElementById("openGatePassBtn")?.addEventListener("click", openGatePassModal);
+  document.getElementById("poi-gatepass-btn")?.addEventListener("click", openGatePassModal);
+  document.getElementById("close-gate-pass-btn")?.addEventListener("click", closeGatePassModal);
+
+  const modalEl = document.getElementById("gate-pass-modal");
+  const cardEl = document.getElementById("gate-pass-modal-card");
+  modalEl?.addEventListener("click", (e) => {
+    if (e.target === modalEl || (cardEl && !cardEl.contains(e.target))) {
+      closeGatePassModal();
+    }
+  });
+
+  document.querySelectorAll("#feeTierGroup .fee-tier-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      AppState.gatePass.tier = btn.getAttribute("data-tier") || "citizen";
+      syncGatePassModalDOM();
+    });
+  });
+
+  document.querySelectorAll("[data-fee-step]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const [key, deltaStr] = (btn.getAttribute("data-fee-step") || "").split(":");
+      const delta = Number(deltaStr) || 0;
+      if (key in AppState.gatePass) {
+        const minVal = key === "adults" ? 0 : 0;
+        AppState.gatePass[key] = Math.max(minVal, Math.min(25, AppState.gatePass[key] + delta));
+        syncGatePassModalDOM();
+      }
+    });
+  });
+
+  document.getElementById("copyMpesaBtn")?.addEventListener("click", async () => {
+    const calc = calculateGatePassTotal(AppState.gatePass);
+    try {
+      await navigator.clipboard?.writeText(calc.mpesaSummary);
+      showToast(`Copied: ${calc.mpesaSummary}`);
+    } catch {
+      showToast(calc.mpesaSummary);
+    }
+  });
+}
+
+function initPoiSheetEvents(mapController) {
+  document.getElementById("closePoiBtn")?.addEventListener("click", closePoiSheet);
+  document.getElementById("poiBackdrop")?.addEventListener("click", closePoiSheet);
+  document.getElementById("poiHandle")?.addEventListener("click", closePoiSheet);
+
+  // Requirement 5: Full-Circle Heuristic Flow
+  // Map Node Tap -> POI Sheet Opens -> Tap "Check In" -> Auto-closes POI sheet
+  // & shows toast -> Updates Badges -> Highlights "Journal" tab with a dot indicator.
+  const markBtn = document.getElementById("mark-visited-btn");
+  markBtn?.addEventListener("click", () => {
+    const poi = AppState.selectedPoi;
+    if (!poi) return;
+    const alreadyVisited = AppState.visitedPois.has(poi.id);
+    if (!alreadyVisited) {
+      AppState.visitedPois.add(poi.id);
+      awardXp(100);
+      unlockBadgeForPoi(poi.id);
+      savePersistedProgress();
+      playForestChime(783.99);
+      mapController.markOverlayDirty();
+      notifyPoiUnlocked(poi);
+    }
+    syncUserBadgesAndProfileDOM();
+    renderBadgesGrid();
+    renderMarkVisitedButton(markBtn, true);
+
+    // Pre-select this junction in the Journal view dropdown
+    const junctionSelect = document.getElementById("junction-select");
+    if (junctionSelect) {
+      const hasOption = Array.from(junctionSelect.options).some((opt) => opt.value === poi.id);
+      if (hasOption) junctionSelect.value = poi.id;
+    }
+
+    // Highlight the Journal ("Log") bottom nav tab with a notification dot
+    highlightJournalTabDot(true);
+
+    // Auto-close POI sheet & show toast guiding the user
+    closePoiSheet();
+    showToast(`✓ Checked in at ${poi.popup?.title || poi.name} · Tap Log to leave a note!`);
+  });
+
+  document.getElementById("poi-navigate-btn")?.addEventListener("click", () => {
+    const poi = AppState.selectedPoi;
+    closePoiSheet();
+    if (poi && poi.position) {
+      mapController.startJunctionNavigation(poi);
+    }
+  });
+}
+
+// ============================================================================
+// 8. REAL KARURA FOREST 32x22 TILE MAP WITH NAVIGATION & EAT SUNSET ALERTS
+// ============================================================================
+function initForestCanvas() {
+  const canvas = document.getElementById("forestGladeCanvas");
+  const WorldW = GRID_W * TILE;
+  const WorldH = GRID_H * TILE;
+  const START = { x: 4.5, y: 18.5 };
+  const TAP_WALK_SPEED = 6.5; // tiles / second (animated tap-to-walk)
+  const GPS_GLIDE_SPEED = 3; // tiles / second (avatar catching up to the blue dot)
+  const ARRIVE_TILES = 0.3;
+  const UNLOCK_TILES = 0.6;
+
+  const noopController = {
+    getPlayerTile: () => ({ ...START }),
+    startJunctionNavigation: () => {},
+    routeToNearestExitGate: () => {},
+    focusOnPlayer: () => {},
+    resetToGateA: () => {},
+    spawnTagFx: () => {},
+    markDirty: () => {},
+    markOverlayDirty: () => {},
+  };
+  if (!canvas) return noopController;
+
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const terrainLayer = document.createElement("canvas");
+  const overlayLayer = document.createElement("canvas");
+
+  AppState.mapData = FALLBACK_MAP_DATA;
+  AppState.grid = buildGrid(AppState.mapData); // decoration only. Movement uses the vector network.
+
+  function rebuildNetwork() {
+    let net = buildNetwork(AppState.mapData);
+    if (net.nodes.length < 10) net = buildNetwork(FALLBACK_MAP_DATA);
+    AppState.net = net;
+  }
+  rebuildNetwork();
+
+  const markerCentre = (m) => ({ x: m.position.x + 0.5, y: m.position.y + 0.5 });
+  const getMarkers = () => AppState.mapData?.markers || FALLBACK_MAP_DATA.markers;
+
+  const startSnap = snapToNetwork(AppState.net, START.x, START.y);
+  const player = {
+    x: startSnap ? startSnap.x : START.x,
+    y: startSnap ? startSnap.y : START.y,
+    walk: null, // { path, d, speed }
+    locatePulse: 90,
+  };
+
+  const camera = {
+    cx: player.x * TILE,
+    cy: player.y * TILE,
+    targetCx: player.x * TILE,
+    targetCy: player.y * TILE,
+    zoom: 1.35,
+    targetZoom: 1.35,
+    minZoom: 0.45,
+    maxZoom: 3,
+    followPlayer: true,
+    fullMapMode: false,
+  };
+
+  let viewW = 390;
+  let viewH = 680;
+  let overlayDirty = true;
+  let lastFrameAt = 0;
+  let lastEmitAt = 0;
+  let lastPillAt = 0;
+  let lastSaveAt = 0;
+  let lastNavAt = 0;
+  let lastTagAt = 0;
+  let lastTagPassAt = 0;
+  let lastGps = null;
+  let offTrailWarned = false;
+  const fx = [];
+
+  // ------------------------------------------------------------------------
+  // Vector movement: everything happens on the trail curves
+  // ------------------------------------------------------------------------
+  function routeTo(pt) {
+    const from = snapToNetwork(AppState.net, player.x, player.y);
+    const to = snapToNetwork(AppState.net, pt.x, pt.y);
+    return routeBetween(AppState.net, from, to);
+  }
+
+  function startWalk(points, speed) {
+    if (!points || points.length < 2) {
+      player.walk = null;
+      return;
+    }
+    player.walk = { path: createPath(points), d: 0, speed };
+  }
+
+  function walkToPoint(tx, ty, { keepNav = false } = {}) {
+    const route = routeTo({ x: tx, y: ty });
+    if (!route) {
+      showToast("No trail route found from here.");
+      return;
+    }
+    if (!keepNav) {
+      AppState.navTarget = null;
+      AppState.navRoute = null;
+      const banner = document.getElementById("navHudBanner");
+      if (banner) banner.hidden = true;
+    }
+    startWalk(route.points, TAP_WALK_SPEED);
+  }
+
+  function nearestMarker() {
+    let best = null;
+    let bestD = Infinity;
+    for (const m of getMarkers()) {
+      const c = markerCentre(m);
+      const d = Math.hypot(c.x - player.x, c.y - player.y);
+      if (d < bestD) {
+        bestD = d;
+        best = m;
+      }
+    }
+    return { marker: best, dist: bestD };
+  }
+
+  function updatePlayerStatusPill() {
+    const { marker, dist } = nearestMarker();
+    if (!marker) return;
+    syncUserBadgesAndProfileDOM(`${dist <= 1 ? "At" : "Near"} ${marker.name} (J${marker.junctionNumber})`);
+    if (dist <= UNLOCK_TILES && !AppState.visitedPois.has(marker.id)) {
+      AppState.visitedPois.add(marker.id);
+      unlockBadgeForPoi(marker.id);
+      savePersistedProgress();
+      overlayDirty = true;
+      showToast(`Reached ${marker.name} (J${marker.junctionNumber})`);
+      notifyPoiUnlocked(marker);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Navigation HUD (junction-to-junction along the curves)
+  // ------------------------------------------------------------------------
+  function updateNavHud(now) {
+    const banner = document.getElementById("navHudBanner");
+    const target = AppState.navTarget;
+    if (!target?.position) {
+      if (banner) banner.hidden = true;
+      return;
+    }
+    let remaining;
+    if (player.walk) {
+      remaining = player.walk.path.length - player.walk.d;
+    } else {
+      if (now - lastNavAt > 600 || !AppState.navRoute) {
+        lastNavAt = now;
+        AppState.navRoute = routeTo(markerCentre(target));
+      }
+      remaining = AppState.navRoute ? AppState.navRoute.length : 0;
+    }
+
+    if (remaining <= ARRIVE_TILES) {
+      showToast(`🏁 Arrived at ${target.name} (J${target.junctionNumber})!`);
+      playForestChime(880);
+      AppState.navTarget = null;
+      AppState.navRoute = null;
+      if (banner) banner.hidden = true;
+      return;
+    }
+    const { distLabel, minutes } = computeRouteMetrics(remaining);
+    if (banner) banner.hidden = false;
+    const t = document.getElementById("navTargetLabel");
+    const e = document.getElementById("navEtaLabel");
+    if (t) t.textContent = `To J${target.junctionNumber} · ${target.name}`;
+    if (e) e.textContent = `${distLabel} remaining · ~${minutes} min walk (5 km/h)`;
+  }
+
+  function startJunctionNavigation(poi) {
+    if (!poi?.position) return;
+    const route = routeTo(markerCentre(poi));
+    if (!route) {
+      showToast("No trail route found to that junction.");
+      return;
+    }
+    if (route.length <= ARRIVE_TILES) {
+      showToast(`You are already at ${poi.name}`);
+      return;
+    }
+    AppState.navTarget = poi;
+    AppState.navRoute = route;
+    startWalk(route.points, TAP_WALK_SPEED);
+    const { distLabel, minutes } = computeRouteMetrics(route.length);
+    playForestChime(659.25);
+    showToast(`🧭 Route to ${poi.name}: ${distLabel} (~${minutes} min at 5km/h)`);
+    updateNavHud(performance.now());
+  }
+
+  function routeToNearestExitGate() {
+    const { gate } = findNearestExitGate(AppState.net, getMarkers(), { x: player.x, y: player.y });
+    if (gate) startJunctionNavigation(gate);
+    else showToast("Could not find an exit route.");
+  }
+
+  function stopJunctionNavigation() {
+    AppState.navTarget = null;
+    AppState.navRoute = null;
+    player.walk = null;
+    const banner = document.getElementById("navHudBanner");
+    if (banner) banner.hidden = true;
+    showToast("Navigation cleared");
+  }
+
+  // East Africa Time sunset & 18:00 gate closing banner
+  function refreshEatSunsetBanner() {
+    const banner = document.getElementById("sunsetAlertBanner");
+    const textEl = document.getElementById("sunsetCountdownText");
+    if (!banner) return;
+    const forceSunset = new URLSearchParams(window.location.search).get("sunset") === "1";
+    const status = computeEatGateStatus(new Date(), forceSunset);
+    banner.hidden = !status.showAlert;
+    if (status.showAlert && textEl) textEl.textContent = status.bannerText;
+  }
+  refreshEatSunsetBanner();
+  setInterval(refreshEatSunsetBanner, 30000);
+  document.getElementById("routeNearestGateBtn")?.addEventListener("click", routeToNearestExitGate);
+
+  // ------------------------------------------------------------------------
+  // GPS: snap the blue dot to the nearest trail curve, glide the avatar along it
+  // ------------------------------------------------------------------------
+  function handleGpsFix(pos) {
+    try {
+      const { latitude, longitude, accuracy } = pos.coords;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+
+      const centred = getMarkers().map((m) => ({ ...m, position: { ...m.position, x: m.position.x + 0.5, y: m.position.y + 0.5 } }));
+      const g = latLngToCalibratedGrid(latitude, longitude, centred);
+      if (!g.inside) {
+        AppState.gpsFix = null;
+        showToast("You're outside Karura. Tap the map to explore!");
+        return;
+      }
+
+      const snap = snapToNetwork(AppState.net, g.x, g.y);
+      if (!snap) return;
+      const offTrailM = snap.dist * METERS_PER_TILE;
+      AppState.gpsFix = {
+        x: snap.x,
+        y: snap.y,
+        rawX: g.x,
+        rawY: g.y,
+        accuracyTiles: Number.isFinite(accuracy) ? accuracy / METERS_PER_TILE : 0.1,
+        offTrailM,
+      };
+      if (offTrailM > 60 && !offTrailWarned) {
+        offTrailWarned = true;
+        showToast("You look off the marked trails. Showing the nearest path.");
+      } else if (offTrailM <= 40) {
+        offTrailWarned = false;
+      }
+
+      // Glide the avatar along the curves to the snapped point.
+      const gap = Math.hypot(snap.x - player.x, snap.y - player.y);
+      if (gap > 0.01) {
+        const from = snapToNetwork(AppState.net, player.x, player.y);
+        const route = routeBetween(AppState.net, from, snap);
+        if (route) startWalk(route.points, Math.max(GPS_GLIDE_SPEED, gap * 2));
+      }
+
+      // Distance-to-steps fallback (ignored automatically while the motion sensor is live).
+      const here = { lat: latitude, lng: longitude };
+      if (lastGps && (!Number.isFinite(accuracy) || accuracy <= 35)) {
+        const m = haversineMeters(lastGps, here);
+        if (m >= 1.5 && m <= 80) AppState.stepCounter?.addGpsMeters(m);
+        if (m >= 1.5) lastGps = here;
+      } else if (!lastGps) {
+        lastGps = here;
+      }
+    } catch (err) {
+      console.error("[KaruraQuest] GPS fix error:", err);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Tag mode + collision effects
+  // ------------------------------------------------------------------------
+  function positionOf(id) {
+    if (AppState.socket && id === AppState.socket.id) return { x: player.x, y: player.y };
+    const peer = AppState.peers.get(id);
+    return peer ? { x: peer.x, y: peer.y } : null;
+  }
+
+  function spawnTagFx(idA, idB) {
+    const born = performance.now();
+    for (const id of [idA, idB]) {
+      const p = positionOf(id);
+      if (p) fx.push({ x: p.x, y: p.y, born });
+    }
+    try { navigator.vibrate?.([120, 60, 160]); } catch { /* unsupported */ }
+    playForestChime(987.77);
+  }
+
+  function tagTick(now) {
+    if (now - lastTagAt < 250) return;
+    lastTagAt = now;
+    const s = AppState.socket;
+    if (!AppState.tag.on || !AppState.roomCode || !s?.connected) return;
+    const target = findTagTarget({
+      isIt: AppState.tag.itId === s.id,
+      self: { x: player.x, y: player.y },
+      peers: AppState.peers.values(),
+      now,
+      lastPassAt: lastTagPassAt,
+      radiusM: TAG_RADIUS_M,
+    });
+    if (target) {
+      lastTagPassAt = now;
+      s.emit("tag:pass", { to: target }, () => {});
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Smooth vector renderer. Layers are baked at 2x so zoomed-in views stay crisp.
+  // ------------------------------------------------------------------------
+  const LAYER_SCALE = 2;
+
+  function prepLayer(layer) {
+    layer.width = WorldW * LAYER_SCALE;
+    layer.height = WorldH * LAYER_SCALE;
+    const c = layer.getContext("2d");
+    c.setTransform(LAYER_SCALE, 0, 0, LAYER_SCALE, 0, 0);
+    c.clearRect(0, 0, WorldW, WorldH);
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    return c;
+  }
+
+  const tileCentre = (pt) => [pt.x * TILE + TILE / 2, pt.y * TILE + TILE / 2];
+
+  // Same curve the network samples: moveTo P0, quadratic through midpoints, line to the end.
+  function strokeSmooth(c, pts) {
+    if (!pts || pts.length < 2) return;
+    const P = pts.map(tileCentre);
+    c.beginPath();
+    c.moveTo(P[0][0], P[0][1]);
+    for (let i = 1; i < P.length - 1; i++) {
+      c.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2);
+    }
+    c.lineTo(P[P.length - 1][0], P[P.length - 1][1]);
+    c.stroke();
+  }
+
+  const pseudo = (n) => {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
+
+  function bakeTerrain() {
+    const c = prepLayer(terrainLayer);
+    const g = AppState.grid;
+    const data = AppState.mapData || FALLBACK_MAP_DATA;
+
+    // Matte deep forest topographic base (no harsh neon bokeh)
+    const bg = c.createRadialGradient(WorldW * 0.5, WorldH * 0.5, 60, WorldW * 0.5, WorldH * 0.5, WorldW * 0.8);
+    bg.addColorStop(0, "#112416");
+    bg.addColorStop(1, "#09130c");
+    c.fillStyle = bg;
+    c.fillRect(0, 0, WorldW, WorldH);
+
+    // Subtle canopy texture contours
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        const t = g[idx(x, y)];
+        const seed = x * 71 + y * 17;
+        if (t === T.TREE) {
+          const cx = x * TILE + TILE / 2 + (pseudo(seed) - 0.5) * 12;
+          const cy = y * TILE + TILE / 2 + (pseudo(seed + 1) - 0.5) * 12;
+          const r = 11 + pseudo(seed + 2) * 6;
+          c.fillStyle = "rgba(25, 58, 34, 0.34)";
+          c.beginPath();
+          c.arc(cx, cy, r, 0, Math.PI * 2);
+          c.fill();
+        } else if (t === T.GRASS && pseudo(seed + 5) > 0.85) {
+          c.fillStyle = "rgba(167, 243, 208, 0.035)";
+          c.beginPath();
+          c.arc(x * TILE + TILE / 2, y * TILE + TILE / 2, 8 + pseudo(seed) * 5, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+    }
+
+    // Muted river & lake water channel
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        const t = g[idx(x, y)];
+        if (t !== T.WATER && t !== T.BRIDGE) continue;
+        const cx = x * TILE + TILE / 2;
+        const cy = y * TILE + TILE / 2;
+        const grad = c.createRadialGradient(cx, cy, 2, cx, cy, TILE * 0.82);
+        grad.addColorStop(0, "rgba(28, 108, 122, 0.48)");
+        grad.addColorStop(0.65, "rgba(16, 72, 84, 0.32)");
+        grad.addColorStop(1, "rgba(10, 40, 48, 0)");
+        c.fillStyle = grad;
+        c.beginPath();
+        c.arc(cx, cy, TILE * 0.82, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    // Crisp dark transit bed casing underneath trail vectors (verbose sector text stripped)
+    const routes = data.routes || [];
+    c.strokeStyle = "rgba(6, 13, 9, 0.92)";
+    c.lineWidth = 10;
+    routes.forEach((r) => strokeSmooth(c, r.waypoints));
+  }
+
+  // extractWildlifeEmoji is defined at module level (exported); available via closure scope
+
+  function bakeOverlay() {
+    const c = prepLayer(overlayLayer);
+    const data = AppState.mapData || FALLBACK_MAP_DATA;
+    const filter = AppState.activeRouteFilter;
+    const recRoute = AppState.recommendedRouteId;
+
+    // Crisp Vector Transit Style Palette
+    const ROUTE_PALETTE = {
+      "route-15km-green": "#22c55e",   // Walking (15km Green)
+      "route-5km-yellow": "#34d399",   // Walking (5km Waterfall Mint-Green)
+      "route-10km-blue": "#38bdf8",    // Running (10km Sky Blue)
+      "route-cycling-red": "#f97316",  // Cycling (12km Orange/Red)
+    };
+
+    const ROUTE_WIDTHS = {
+      "route-15km-green": 5.2,
+      "route-5km-yellow": 4.2,
+      "route-10km-blue": 3.6,
+      "route-cycling-red": 3.4,
+    };
+
+    const visible = (data.routes || []).filter(
+      (r) => filter === "all" || filter === r.id || filter === "benches",
+    );
+
+    visible.forEach((r) => {
+      const colour = ROUTE_PALETTE[r.id] || r.colorHex || "#22c55e";
+      const isHighlighted = filter === r.id || recRoute === r.id;
+      c.save();
+      c.shadowColor = colour;
+      c.shadowBlur = isHighlighted ? 8 : 0;
+      c.strokeStyle = colour;
+      c.lineWidth = isHighlighted ? 6.2 : ROUTE_WIDTHS[r.id] || 3.8;
+      strokeSmooth(c, r.waypoints);
+      c.restore();
+    });
+
+    // Hidden "Panya" Shortcut Footpaths (always visible dotted paths; bolded when isolated or recommended)
+    if (filter === "all" || filter === "panya") {
+      const panyaHighlight = filter === "panya" || recRoute === "panya";
+      c.save();
+      c.strokeStyle = panyaHighlight ? "#f59e0b" : "#e9d8a6";
+      c.lineWidth = panyaHighlight ? 3.8 : 2.3;
+      c.shadowColor = panyaHighlight ? "#f59e0b" : "transparent";
+      c.shadowBlur = panyaHighlight ? 6 : 0;
+      c.setLineDash([4, 7]);
+      for (const p of data.panyaRoutes || []) strokeSmooth(c, p.pathTiles);
+      c.restore();
+    }
+
+    const markers = data.markers || [];
+
+    // Pass 1: Crisp circular transit nodes with icon
+    for (const m of markers) {
+      const [cx, cy] = tileCentre(m.position);
+      const visited = AppState.visitedPois.has(m.id);
+      const hasBench = Boolean(m.accessibility?.hasSeating);
+      const highlightBench = filter === "benches" && hasBench;
+      const isGate = EXIT_GATE_IDS.includes(m.id);
+      const isSecret = m.id === "secret-second-waterfall";
+      const colour = visited ? "#22c55e" : isGate || isSecret ? "#f59e0b" : "#a7f3d0";
+      const R = isGate ? 16 : 14;
+
+      const halo = c.createRadialGradient(cx, cy, R * 0.7, cx, cy, R * 1.85);
+      halo.addColorStop(
+        0,
+        visited
+          ? "rgba(34,197,94,0.28)"
+          : isGate || isSecret
+            ? "rgba(245,158,11,0.3)"
+            : "rgba(167,243,208,0.2)",
+      );
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = halo;
+      c.beginPath();
+      c.arc(cx, cy, R * 1.85, 0, Math.PI * 2);
+      c.fill();
+
+      c.fillStyle = "#0a140d";
+      c.strokeStyle = highlightBench ? "#ecfdf5" : colour;
+      c.lineWidth = highlightBench ? 3.5 : 3;
+      c.beginPath();
+      c.arc(cx, cy, R, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+
+      c.font = "15px sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillStyle = "#ecfdf5";
+      c.fillText(highlightBench ? "🪑" : isSecret ? "🫧" : ICONS[m.popup?.spriteIcon] || "📍", cx, cy + 0.5);
+    }
+
+    // Pass 2: Restored Smartly-Offset POI Labels (background pill + thin crisp stroke,
+    // positioned with directional offsets so they do not clash with thick trail lines)
+    const POI_LABEL_META = {
+      1:  { text: "J1 · Gate A", dx: 0, dy: 25 },
+      7:  { text: "J7 · Lily Lake", dx: -14, dy: 24 },
+      10: { text: "J10 · Monkey Corner", dx: 0, dy: 24 },
+      12: { text: "J12 · The Climb", dx: -36, dy: -24 },
+      14: { text: "J14 · Waterfall", dx: 36, dy: 24 },
+      15: { text: "J15 · Secret Falls", dx: -26, dy: -24 },
+      16: { text: "J16 · Mau Mau Caves", dx: -8, dy: -26 },
+      19: { text: "J19 · Water Stop", dx: -16, dy: -24 },
+      21: { text: "J21 · KFEET Maze", dx: 18, dy: 24 },
+      23: { text: "J23 · Bike Hub", dx: -26, dy: -24 },
+      24: { text: "J24 · Gate C", dx: -4, dy: 26 },
+      28: { text: "J28 · Ruaka Ridge", dx: 36, dy: 26 },
+      32: { text: "J32 · Sigiria Gate", dx: 22, dy: -26 },
+    };
+
+    for (const m of markers) {
+      const [cx, cy] = tileCentre(m.position);
+      const visited = AppState.visitedPois.has(m.id);
+      const layout = POI_LABEL_META[m.junctionNumber] || {
+        text: `J${m.junctionNumber} · ${String(m.name || "").split("·")[0].trim().slice(0, 14)}`,
+        dx: 0,
+        dy: 24,
+      };
+
+      c.font = "800 10.5px 'Nunito', sans-serif";
+      const tw = Math.ceil(c.measureText(layout.text).width) + 16;
+      const pillH = 19;
+      const px = cx + layout.dx;
+      const py = cy + layout.dy;
+
+      c.save();
+      c.shadowColor = "rgba(0, 0, 0, 0.72)";
+      c.shadowBlur = 6;
+      c.fillStyle = "rgba(10, 20, 13, 0.92)";
+      c.strokeStyle = visited ? "rgba(45, 157, 92, 0.85)" : "rgba(233, 216, 166, 0.45)";
+      c.lineWidth = 1.15;
+      c.beginPath();
+      c.roundRect(px - tw / 2, py - pillH / 2, tw, pillH, 9.5);
+      c.fill();
+      c.stroke();
+      c.restore();
+
+      c.fillStyle = visited ? "#a7f3d0" : "#e9d8a6";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(layout.text, px, py + 0.5);
+    }
+
+    // Pass 3: Animal Sightings (🐒, 🦌, 🦅) & Ranger Trail Note Pins
+    const wildlifeByJunction = new Map();
+    const notesByJunction = new Map();
+    for (const n of AppState.trailNotes) {
+      if (!n.junctionId) continue;
+      const animalEmoji = extractWildlifeEmoji(n.text);
+      if (animalEmoji && !wildlifeByJunction.has(n.junctionId)) {
+        wildlifeByJunction.set(n.junctionId, animalEmoji);
+      } else if (!notesByJunction.has(n.junctionId)) {
+        notesByJunction.set(n.junctionId, n);
+      }
+    }
+
+    for (const [jId, animal] of wildlifeByJunction.entries()) {
+      const marker = markers.find((m) => m.id === jId);
+      if (!marker) continue;
+      const [mx, my] = tileCentre(marker.position);
+      const ax = mx - 17;
+      const ay = my - 17;
+      c.save();
+      c.fillStyle = "#e9d8a6";
+      c.strokeStyle = "#2d9d5c";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(ax, ay, 11, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.restore();
+      c.font = "13px sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(animal, ax, ay + 0.5);
+    }
+
+    for (const [jId, note] of notesByJunction.entries()) {
+      const marker = markers.find((m) => m.id === jId);
+      if (!marker) continue;
+      const [mx, my] = tileCentre(marker.position);
+      const nx = mx + 18;
+      const ny = my - 18;
+      c.save();
+      c.fillStyle = note.resolved ? "#22c55e" : note.isCritique ? "#f59e0b" : "#a7f3d0";
+      c.strokeStyle = "#0a140d";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(nx, ny, 9.5, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.restore();
+      c.font = "bold 11px sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillStyle = "#0a140d";
+      c.fillText(note.resolved ? "✓" : note.isCritique ? "!" : "•", nx, ny + 0.5);
+    }
+
+    overlayDirty = false;
+  }
+
+  // "Cover" zoom: the map always fills the screen, so it can never be zoomed out
+  // smaller than the physical screen bounds.
+  const coverZoom = () => Math.max(viewW / WorldW, viewH / WorldH);
+  const computeFitZoom = () => Math.max(camera.minZoom, coverZoom());
+
+  function clampCamera() {
+    camera.targetZoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, camera.targetZoom));
+    camera.zoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, camera.zoom));
+    const clampAxis = (value, zoom, view, world) => {
+      const half = view / 2 / zoom;
+      if (half * 2 >= world) return world / 2;
+      return Math.max(half, Math.min(world - half, value));
+    };
+    camera.targetCx = clampAxis(camera.targetCx, camera.targetZoom, viewW, WorldW);
+    camera.targetCy = clampAxis(camera.targetCy, camera.targetZoom, viewH, WorldH);
+    camera.cx = clampAxis(camera.cx, camera.zoom, viewW, WorldW);
+    camera.cy = clampAxis(camera.cy, camera.zoom, viewH, WorldH);
+  }
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    viewW = rect.width;
+    viewH = rect.height;
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    camera.minZoom = coverZoom();
+    if (camera.fullMapMode) {
+      camera.targetZoom = computeFitZoom();
+      camera.targetCx = WorldW / 2;
+      camera.targetCy = WorldH / 2;
+    }
+    clampCamera();
+  }
+
+  function updateFitMapBtnUI() {
+    const icon = document.getElementById("fitMapIcon");
+    const lbl = document.getElementById("fitMapLabel");
+    if (icon) icon.textContent = camera.fullMapMode ? "center_focus_strong" : "zoom_out_map";
+    if (lbl) lbl.textContent = camera.fullMapMode ? "Me" : "Full";
+  }
+
+  function focusOnPlayer(zoomLevel = 1.45) {
+    camera.fullMapMode = false;
+    camera.followPlayer = true;
+    camera.targetZoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, zoomLevel));
+    camera.targetCx = player.x * TILE;
+    camera.targetCy = player.y * TILE;
+    player.locatePulse = 110;
+    updateFitMapBtnUI();
+  }
+
+  function toggleFullMapOverview() {
+    camera.fullMapMode = !camera.fullMapMode;
+    if (camera.fullMapMode) {
+      camera.followPlayer = false;
+      camera.targetZoom = computeFitZoom();
+      camera.targetCx = WorldW / 2;
+      camera.targetCy = WorldH / 2;
+      showToast("Expanded full Karura Forest trail map");
+    } else {
+      focusOnPlayer(1.45);
+      showToast("Centered on your character");
+    }
+    updateFitMapBtnUI();
+  }
+
+  function activeRoutePoints() {
+    if (player.walk) return player.walk.path.remainingFrom(player.walk.d);
+    if (AppState.navTarget && AppState.navRoute?.points?.length > 1) {
+      return [{ x: player.x, y: player.y }, ...AppState.navRoute.points.slice(1)];
+    }
+    return null;
+  }
+
+  function drawGlowingBreadcrumbs(now) {
+    const pts = activeRoutePoints();
+    if (!pts || pts.length < 2) return;
+
+    const trace = () => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x * TILE, pts[0].y * TILE);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x * TILE, pts[i].y * TILE);
+    };
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(255, 152, 0, 0.32)";
+    ctx.lineWidth = 11;
+    trace();
+    ctx.stroke();
+
+    ctx.strokeStyle = "#ff9800";
+    ctx.lineWidth = 4.5;
+    ctx.setLineDash([9, 7]);
+    ctx.lineDashOffset = -(now * 0.035) % 16;
+    trace();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const end = pts[pts.length - 1];
+    const ring = 16 + ((now * 0.02) % 14);
+    ctx.strokeStyle = "rgba(255, 152, 0, 0.9)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(end.x * TILE, end.y * TILE, ring, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCharacterSprite(worldX, worldY, label, color, isSelf, bob, isIt) {
+    ctx.save();
+
+    if (isSelf && player.locatePulse > 0) {
+      const r1 = 18 + ((110 - player.locatePulse) % 45);
+      ctx.strokeStyle = "rgba(34, 197, 94, 0.85)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(worldX, worldY, r1, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (isIt) {
+      const pulse = 16 + Math.sin(performance.now() * 0.008) * 3;
+      ctx.strokeStyle = "#ff9800";
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = "#ff9800";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(worldX, worldY + bob, pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(worldX, worldY + 11, 10, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = color;
+    ctx.strokeStyle = isSelf ? "#ecfdf5" : "#e9d8a6";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(worldX, worldY + bob, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const tagText = isIt ? `IT · ${label}` : label;
+    const tagY = worldY - 24 + bob;
+    ctx.font = "bold 11px 'Nunito', sans-serif";
+    const tagW = ctx.measureText(tagText).width + 14;
+    ctx.fillStyle = isIt ? "#ff9800" : isSelf ? "#22c55e" : "rgba(19, 34, 22, 0.95)";
+    ctx.strokeStyle = isSelf || isIt ? "#0a140d" : "#a7f3d0";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(worldX - tagW / 2, tagY - 9, tagW, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isSelf || isIt ? "#0a140d" : "#e9d8a6";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(tagText, worldX, tagY + 0.5);
+    ctx.restore();
+  }
+
+  function drawTagFx(now) {
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const age = (now - fx[i].born) / 900;
+      if (age >= 1) {
+        fx.splice(i, 1);
+        continue;
+      }
+      const px = fx[i].x * TILE;
+      const py = fx[i].y * TILE;
+      ctx.save();
+      ctx.globalAlpha = 1 - age;
+      ctx.strokeStyle = "#ff9800";
+      ctx.lineWidth = 4 * (1 - age) + 1;
+      ctx.beginPath();
+      ctx.arc(px, py, 12 + age * 70, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#ecfdf5";
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const r = 10 + age * 55;
+        ctx.beginPath();
+        ctx.arc(px + Math.cos(a) * r, py + Math.sin(a) * r, 3.2 * (1 - age) + 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function renderFrame(now) {
+    if (AppState.currentView === "map") {
+      const dt = Math.min(50, lastFrameAt ? now - lastFrameAt : 16);
+      lastFrameAt = now;
+      if (overlayDirty) bakeOverlay();
+
+      // Glide along the trail curve: no hidden grid, no zig-zag.
+      let moving = false;
+      if (player.walk) {
+        const w = player.walk;
+        w.d = Math.min(w.path.length, w.d + (w.speed * dt) / 1000);
+        const p = w.path.pointAt(w.d);
+        if (p) {
+          const moved = Math.hypot(p.x - player.x, p.y - player.y);
+          player.x = p.x;
+          player.y = p.y;
+          AppState.tilesWalked += moved;
+          moving = true;
+          const last = AppState.walkHistory[AppState.walkHistory.length - 1];
+          if (!last || Math.hypot(last.x - p.x, last.y - p.y) >= 0.25) {
+            AppState.walkHistory.push({ x: p.x, y: p.y });
+            if (AppState.walkHistory.length > 400) AppState.walkHistory.shift();
+          }
+        }
+        if (w.d >= w.path.length) player.walk = null;
+
+        if (now - lastSaveAt > 2500) {
+          lastSaveAt = now;
+          savePersistedProgress();
+        }
+        if (AppState.socket?.connected && AppState.roomCode && now - lastEmitAt > 120) {
+          lastEmitAt = now;
+          AppState.socket.volatile.emit("pos", { x: player.x, y: player.y, mode: "hiker" });
+        }
+      }
+
+      if (now - lastPillAt > 200) {
+        lastPillAt = now;
+        updatePlayerStatusPill();
+        updateNavHud(now);
+      }
+      tagTick(now);
+      if (player.locatePulse > 0) player.locatePulse -= 1;
+
+      if (camera.followPlayer && !camera.fullMapMode) {
+        camera.targetCx = player.x * TILE;
+        camera.targetCy = player.y * TILE;
+      }
+      clampCamera();
+      camera.zoom += (camera.targetZoom - camera.zoom) * 0.22;
+      camera.cx += (camera.targetCx - camera.cx) * 0.22;
+      camera.cy += (camera.targetCy - camera.cy) * 0.22;
+
+      ctx.fillStyle = "#0a140d";
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      ctx.save();
+      ctx.translate(viewW / 2, viewH / 2);
+      ctx.scale(camera.zoom, camera.zoom);
+      ctx.translate(-camera.cx, -camera.cy);
+
+      ctx.drawImage(terrainLayer, 0, 0, WorldW, WorldH);
+      ctx.drawImage(overlayLayer, 0, 0, WorldW, WorldH);
+
+      drawGlowingBreadcrumbs(now);
+
+      AppState.pingBeacons = AppState.pingBeacons.filter((b) => b.expiresAt > now);
+      for (const b of AppState.pingBeacons) {
+        const r = 14 + ((now * 0.04) % 28);
+        ctx.strokeStyle = "#ff9800";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(b.x * TILE, b.y * TILE, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Blue dot: the GPS fix snapped onto the nearest trail curve.
+      if (AppState.gpsFix) {
+        const gx = AppState.gpsFix.x * TILE;
+        const gy = AppState.gpsFix.y * TILE;
+        const acc = Math.max(14, AppState.gpsFix.accuracyTiles * TILE);
+        ctx.fillStyle = "rgba(66, 153, 255, 0.18)";
+        ctx.beginPath();
+        ctx.arc(gx, gy, acc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#3b9cff";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      if (AppState.roomCode) {
+        for (const peer of AppState.peers.values()) {
+          peer.rx += (peer.x - peer.rx) * 0.25;
+          peer.ry += (peer.y - peer.ry) * 0.25;
+          const isIt = AppState.tag.on && AppState.tag.itId === peer.id;
+          drawCharacterSprite(peer.rx * TILE, peer.ry * TILE, peer.name, peer.color || "#ff9800", false, 0, isIt);
+        }
+      }
+
+      const bob = moving ? Math.sin(now * 0.02) * 2 : 0;
+      const selfIsIt = AppState.tag.on && AppState.socket && AppState.tag.itId === AppState.socket.id;
+      drawCharacterSprite(player.x * TILE, player.y * TILE, AppState.user.name.split(" ")[0], "#22c55e", true, bob, selfIsIt);
+
+      drawTagFx(now);
+      ctx.restore();
+    }
+
+    requestAnimationFrame(renderFrame);
+  }
+
+  function screenToWorld(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const wx = (sx - viewW / 2) / camera.zoom + camera.cx;
+    const wy = (sy - viewH / 2) / camera.zoom + camera.cy;
+    return { sx, sy, wx, wy };
+  }
+
+  // ------------------------------------------------------------------------
+  // Pointer input: tap-to-walk, drag to pan, pinch to zoom
+  // ------------------------------------------------------------------------
+  const activePointers = new Map();
+  let dragStart = null;
+  let didDrag = false;
+  let initialPinchDist = null;
+  let initialPinchZoom = 1;
+
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture?.(e.pointerId);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 1) {
+      dragStart = { x: e.clientX, y: e.clientY, cx: camera.targetCx, cy: camera.targetCy };
+      didDrag = false;
+    } else if (activePointers.size === 2) {
+      const pts = [...activePointers.values()];
+      initialPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      initialPinchZoom = camera.targetZoom;
+      didDrag = true;
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 2 && initialPinchDist) {
+      const pts = [...activePointers.values()];
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      camera.targetZoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, initialPinchZoom * (dist / initialPinchDist)));
+      camera.followPlayer = false;
+      camera.fullMapMode = false;
+      updateFitMapBtnUI();
+      return;
+    }
+
+    if (activePointers.size === 1 && dragStart) {
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+      if (didDrag || Math.hypot(dx, dy) > 7) {
+        didDrag = true;
+        camera.followPlayer = false;
+        camera.fullMapMode = false;
+        camera.targetCx = dragStart.cx - dx / camera.zoom;
+        camera.targetCy = dragStart.cy - dy / camera.zoom;
+        updateFitMapBtnUI();
+      }
+    }
+  });
+
+  const endPointer = (e) => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) initialPinchDist = null;
+
+    if (!didDrag && dragStart && e.type === "pointerup") {
+      const { sx, sy, wx, wy } = screenToWorld(e.clientX, e.clientY);
+
+      const ripple = document.getElementById("tapRipple");
+      if (ripple) {
+        ripple.style.left = `${sx}px`;
+        ripple.style.top = `${sy}px`;
+        ripple.classList.remove("hidden", "tap-pulse");
+        void ripple.offsetWidth;
+        ripple.classList.add("tap-pulse");
+      }
+
+      const hitMarker = getMarkers().find((m) => {
+        const c = markerCentre(m);
+        return Math.hypot(c.x * TILE - wx, c.y * TILE - wy) <= 24;
+      });
+
+      if (hitMarker) {
+        openPoiSheet(hitMarker, { x: player.x, y: player.y });
+      } else if (wx >= 0 && wy >= 0 && wx < WorldW && wy < WorldH) {
+        walkToPoint(wx / TILE, wy / TILE);
+      }
+    }
+    if (activePointers.size === 0) dragStart = null;
+  };
+
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      camera.targetZoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, camera.targetZoom * (e.deltaY < 0 ? 1.15 : 0.87)));
+      camera.fullMapMode = false;
+      updateFitMapBtnUI();
+    },
+    { passive: false },
+  );
+
+  // ------------------------------------------------------------------------
+  // Buttons
+  // ------------------------------------------------------------------------
+  document.getElementById("mePillBtn")?.addEventListener("click", () => {
+    focusOnPlayer(1.55);
+    const { marker } = nearestMarker();
+    showToast(`📍 You are near ${marker?.name || "Gate A"} (J${marker?.junctionNumber || 1})`);
+  });
+  document.getElementById("zoomInBtn")?.addEventListener("click", () => {
+    camera.fullMapMode = false;
+    camera.targetZoom = Math.min(camera.maxZoom, camera.targetZoom * 1.25);
+    updateFitMapBtnUI();
+  });
+  document.getElementById("zoomOutBtn")?.addEventListener("click", () => {
+    camera.fullMapMode = false;
+    camera.targetZoom = Math.max(camera.minZoom, camera.targetZoom * 0.8);
+    updateFitMapBtnUI();
+  });
+  document.getElementById("fitMapBtn")?.addEventListener("click", toggleFullMapOverview);
+
+  document.getElementById("walkNavRouteBtn")?.addEventListener("click", () => {
+    if (!AppState.navTarget) return;
+    const route = routeTo(markerCentre(AppState.navTarget));
+    if (route) {
+      startWalk(route.points, TAP_WALK_SPEED);
+      focusOnPlayer(1.45);
+    }
+  });
+  document.getElementById("stopNavBtn")?.addEventListener("click", stopJunctionNavigation);
+
+  const routeChips = document.querySelectorAll("#routeFilterBar .route-chip");
+  function setActiveRouteFilter(routeId, recommended = false) {
+    AppState.activeRouteFilter = routeId || "all";
+    AppState.recommendedRouteId = recommended ? routeId : null;
+    overlayDirty = true;
+    routeChips.forEach((c) => {
+      const active = (c.getAttribute("data-route") || "all") === AppState.activeRouteFilter;
+      c.classList.toggle("ring-2", active);
+      c.classList.toggle("ring-[#e9d8a6]", active);
+    });
+    if (AppState.activeRouteFilter !== "all") {
+      camera.targetZoom = Math.max(camera.minZoom, computeFitZoom() * 1.08);
+      camera.targetCx = WorldW / 2;
+      camera.targetCy = WorldH / 2;
+      camera.followPlayer = false;
+      camera.fullMapMode = true;
+      updateFitMapBtnUI();
+    }
+  }
+
+  function applyRouteRecommendation(rec) {
+    if (!rec) return;
+    setActiveRouteFilter(rec.routeId, true);
+    const poi = getMarkers().find((m) => m.id === rec.focusPoiId);
+    if (poi) {
+      AppState.navTarget = poi;
+      AppState.navRoute = routeTo(markerCentre(poi));
+      updateNavHud(performance.now());
+    }
+    playForestChime(659.25);
+    showToast(`💡 Picked: ${rec.name}`);
+  }
+
+  routeChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const routeId = chip.getAttribute("data-route") || "all";
+      setActiveRouteFilter(routeId, false);
+      if (routeId === "benches") showToast("Showing shaded rest benches & accessible junctions");
+    });
+  });
+
+  document.getElementById("recenterBtn")?.addEventListener("click", () => {
+    focusOnPlayer(1.5);
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      showToast("GPS disabled. Tap the map to explore!");
+      return;
+    }
+    if (AppState.gpsWatchStop) return;
+    try {
+      AppState.gpsWatchStop = watchGps({
+        onFix: (pos) => {
+          const first = !AppState.gpsFix;
+          handleGpsFix(pos);
+          if (first && AppState.gpsFix) showToast("GPS locked to the nearest trail");
+        },
+        onError: () => {
+          AppState.gpsWatchStop = null;
+          AppState.gpsFix = null;
+          showToast("GPS disabled. Tap the map to explore!");
+        },
+      });
+    } catch {
+      AppState.gpsWatchStop = null;
+      showToast("GPS disabled. Tap the map to explore!");
+    }
+  });
+
+  const audioBtn = document.getElementById("audioToggleBtn");
+  const audioIcon = document.getElementById("audioIcon");
+  audioBtn?.addEventListener("click", () => {
+    AppState.soundEnabled = !AppState.soundEnabled;
+    if (audioIcon) audioIcon.textContent = AppState.soundEnabled ? "volume_up" : "volume_off";
+    showToast(AppState.soundEnabled ? "Sound on" : "Sound muted");
+  });
+
+  document.getElementById("finishTrailBtn")?.addEventListener("click", openFinishModal);
+  document.getElementById("close-finish-modal-btn")?.addEventListener("click", closeFinishModal);
+  document.getElementById("share-finisher-card-btn")?.addEventListener("click", downloadOrShareFinisherCard);
+
+  const finishModalEl = document.getElementById("finish-modal");
+  const finishModalCard = document.getElementById("finish-modal-card");
+  finishModalEl?.addEventListener("click", (e) => {
+    if (e.target === finishModalEl || (finishModalCard && !finishModalCard.contains(e.target))) closeFinishModal();
+  });
+
+  document.getElementById("confirm-finish-btn")?.addEventListener("click", () => {
+    closeFinishModal();
+    navigateTo("journal");
+    document.getElementById("checkin-btn")?.click();
+  });
+
+  function resetToGateA() {
+    stopJunctionNavigation();
+    const snap = snapToNetwork(AppState.net, START.x, START.y);
+    player.x = snap ? snap.x : START.x;
+    player.y = snap ? snap.y : START.y;
+    player.walk = null;
+    AppState.walkHistory = [{ x: player.x, y: player.y }];
+    focusOnPlayer(1.45);
+    updatePlayerStatusPill();
+  }
+  document.getElementById("reset-gate-btn")?.addEventListener("click", () => {
+    closeFinishModal();
+    resetToGateA();
+    showToast("Returned to Gate A · Limuru Road (J1)");
+  });
+
+  fetch("/karura-markers.json")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((json) => {
+      if (!json || !Array.isArray(json.markers)) return;
+      AppState.mapData = json;
+      AppState.grid = buildGrid(json);
+      rebuildNetwork();
+      const snap = snapToNetwork(AppState.net, player.x, player.y);
+      if (snap) {
+        player.x = snap.x;
+        player.y = snap.y;
+      }
+      bakeTerrain();
+      overlayDirty = true;
+      updatePlayerStatusPill();
+    })
+    .catch(() => {});
+
+  window.addEventListener("resize", resizeCanvas);
+  bakeTerrain();
+  bakeOverlay();
+  resizeCanvas();
+  requestAnimationFrame(renderFrame);
+
+  return {
+    getPlayerTile: () => ({ x: player.x, y: player.y }),
+    startJunctionNavigation,
+    routeToNearestExitGate,
+    applyRouteRecommendation,
+    focusOnPlayer,
+    resetToGateA,
+    spawnTagFx,
+    markDirty: () => {},
+    markOverlayDirty: () => {
+      overlayDirty = true;
+    },
+  };
+}
+
+// ============================================================================
+// 9. KFEET RANGER MODERATION & HAZARD RESOLUTION VIEW (`#view-ranger`)
+// ============================================================================
+function renderRangerHazardList(mapController) {
+  const container = document.getElementById("ranger-notes-container");
+  if (!container) return;
+
+  container.replaceChildren();
+  if (AppState.trailNotes.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "text-xs text-[#a6c2af] bg-[#132216] border border-white/10 rounded-2xl p-4 text-center";
+    empty.textContent = "No active trail notes or hazards in the queue.";
+    container.appendChild(empty);
+    return;
+  }
+
+  AppState.trailNotes.forEach((note) => {
+    const card = document.createElement("div");
+    card.className =
+      "rounded-2xl bg-[#132216] border border-[#a7f3d0]/25 p-3.5 flex flex-col gap-2";
+
+    const topRow = document.createElement("div");
+    topRow.className = "flex items-center justify-between gap-2";
+
+    const locSpan = document.createElement("span");
+    locSpan.className = "font-heading text-xs font-extrabold text-[#e9d8a6]";
+    locSpan.textContent = note.location || note.junctionId || "Karura Trail";
+
+    const badgeSpan = document.createElement("span");
+    badgeSpan.className = note.resolved
+      ? "font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#22c55e]/20 text-[#a7f3d0]"
+      : "font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#ff9800]/20 text-[#ff9800]";
+    badgeSpan.textContent = note.resolved ? "RESOLVED BY RANGERS" : "OPEN REPORT";
+
+    topRow.append(locSpan, badgeSpan);
+
+    const textP = document.createElement("p");
+    textP.className = "font-body text-xs text-[#ecfdf5] bg-[#0a140d] p-2.5 rounded-xl";
+    textP.textContent = note.text;
+
+    card.append(topRow, textP);
+
+    if (!note.resolved && note.id != null) {
+      const resolveBtn = document.createElement("button");
+      resolveBtn.type = "button";
+      resolveBtn.className =
+        "btn-gummy self-end px-3 py-1.5 rounded-xl bg-[#22c55e] text-[#0a140d] font-heading font-black text-xs";
+      resolveBtn.textContent = "✓ Mark Resolved by Rangers";
+      resolveBtn.addEventListener("click", async () => {
+        const pin = document.getElementById("rangerPinInput")?.value.trim() || "";
+        resolveBtn.disabled = true;
+        try {
+          const res = await fetchWithTimeout(`/api/feedback/${note.id}/resolve`, {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              "x-ranger-pin": pin,
+            },
+            body: JSON.stringify({ pin }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showToast(body.error || "Invalid Ranger PIN");
+            resolveBtn.disabled = false;
+            return;
+          }
+          note.resolved = true;
+          note.resolvedAt = body.note?.resolvedAt || new Date().toISOString();
+          mapController?.markOverlayDirty();
+          renderRangerHazardList(mapController);
+          showToast("Hazard marked Resolved by Rangers!");
+        } catch {
+          showToast("Network error resolving note");
+          resolveBtn.disabled = false;
+        }
+      });
+      card.appendChild(resolveBtn);
+    }
+
+    container.appendChild(card);
+  });
+}
+
+function initRangerDeskView(mapController) {
+  document.getElementById("openRangerViewBtn")?.addEventListener("click", () => {
+    navigateTo("ranger");
+  });
+  document.getElementById("backFromRangerBtn")?.addEventListener("click", () => {
+    navigateTo("journal");
+  });
+  document.getElementById("refreshRangerListBtn")?.addEventListener("click", () => {
+    fetchWithTimeout("/api/stats")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.notes)) {
+          AppState.trailNotes = data.notes;
+          mapController?.markOverlayDirty();
+          renderRangerHazardList(mapController);
+          showToast("Refreshed Ranger queue");
+        }
+      })
+      .catch(() => {});
+  });
+}
+
+// ============================================================================
+// 10. TRAIL JOURNAL, SQLITE SYNC & INDEXEDDB OFFLINE QUEUE
+// ============================================================================
+function initJournalAndOfflineSync(mapController) {
+  const checkinBtn = document.getElementById("checkin-btn");
+  const checkinText = document.getElementById("checkin-text");
+  const checkinBadge = document.getElementById("checkin-badge");
+  const visitorCountEl = document.getElementById("visitor-count");
+  const noteInput = document.getElementById("note-input");
+  const charCount = document.getElementById("char-count");
+  const junctionSelect = document.getElementById("junction-select");
+  const publishBtn = document.getElementById("publish-note-btn");
+  const statusMsg = document.getElementById("journal-status-msg");
+  const dispatchesContainer = document.getElementById("dispatches-container");
+
+  const todayKey = `kq:checkin:${new Date().toISOString().slice(0, 10)}`;
+
+  function createDispatchCard(item) {
+    const card = document.createElement("div");
+    card.className = "rounded-2xl bg-[#132216] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.4)] flex flex-col gap-2.5";
+
+    const header = document.createElement("div");
+    header.className = "flex items-center justify-between gap-2";
+    header.innerHTML = `
+      <span class="loc-tag font-heading text-xs font-extrabold text-[#e9d8a6]"></span>
+      <span class="time-tag font-mono text-[10px] text-[#9ab8a4]"></span>
+    `;
+    header.querySelector(".loc-tag").textContent = item.location || "Karura Trail";
+    header.querySelector(".time-tag").textContent = item.resolved
+      ? "✓ Cleared by Rangers"
+      : item.time || "Earlier today";
+
+    const bodyP = document.createElement("p");
+    bodyP.className = "font-body text-[14px] text-[#ecfdf5] bg-[#0a140d] p-3 rounded-2xl leading-snug";
+    bodyP.textContent = item.text;
+
+    card.append(header, bodyP);
+    return card;
+  }
+
+  function renderEmptyNotesState() {
+    if (!dispatchesContainer || dispatchesContainer.children.length > 0) return;
+    const empty = document.createElement("p");
+    empty.id = "empty-notes-placeholder";
+    empty.className = "text-xs text-[#9ab8a4] bg-[#132216] rounded-2xl p-5 text-center shadow-[0_10px_28px_rgba(0,0,0,0.35)]";
+    empty.textContent = "No trail whispers yet today. Leave a note above for the next walker.";
+    dispatchesContainer.appendChild(empty);
+  }
+
+  renderEmptyNotesState();
+
+  // Wildlife sighting emoji pin selector (🐒, 🦌, 🦅, ⚠️)
+  const pinTypeBtns = Array.from(document.querySelectorAll("#wildlifePinBar .pin-type-btn"));
+  pinTypeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const emoji = btn.getAttribute("data-pin-emoji") || "";
+      AppState.selectedWildlifePin = emoji;
+      pinTypeBtns.forEach((b) => {
+        const active = b === btn;
+        const bEmoji = b.getAttribute("data-pin-emoji") || "";
+        b.setAttribute("aria-pressed", String(active));
+        b.className = active
+          ? "pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#2d9d5c] text-[#0a140d] font-heading font-extrabold text-xs flex items-center gap-1"
+          : `pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#0a140d] ${bEmoji === "⚠️" ? "text-[#f59e0b]" : "text-[#e9d8a6]"} font-heading font-bold text-xs flex items-center gap-1`;
+      });
+    });
+  });
+
+  fetchWithTimeout("/api/stats")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (!data) return;
+      if (typeof data.count === "number" && visitorCountEl) {
+        visitorCountEl.textContent = data.count.toLocaleString();
+      }
+      if (Array.isArray(data.notes) && data.notes.length > 0 && dispatchesContainer) {
+        AppState.trailNotes = data.notes;
+        mapController?.markOverlayDirty();
+        document.getElementById("empty-notes-placeholder")?.remove();
+        data.notes.slice(0, 15).forEach((n) => {
+          dispatchesContainer.appendChild(
+            createDispatchCard({
+              location: n.location || "Karura Trail",
+              time: new Date(n.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+              text: n.text,
+              resolved: n.resolved,
+            }),
+          );
+        });
+      }
+    })
+    .catch(() => {});
+
+  function markCheckedInUI(queuedOffline = false) {
+    if (!checkinBtn) return;
+    checkinBtn.disabled = true;
+    checkinBtn.className =
+      "btn-gummy touch-target-44 shrink-0 px-3.5 py-2 rounded-xl bg-[#132216] text-[#a7f3d0] font-heading text-xs font-black flex items-center gap-1.5 cursor-default";
+    if (checkinText) {
+      checkinText.textContent = queuedOffline ? "Queued" : "Done";
+    }
+    if (checkinBadge) {
+      checkinBadge.textContent = queuedOffline ? "Queued" : "Done ✓";
+    }
+  }
+
+  if (localStorage.getItem(todayKey)) {
+    markCheckedInUI(false);
+  }
+
+  checkinBtn?.addEventListener("click", async () => {
+    if (checkinBtn.disabled) return;
+    checkinBtn.disabled = true;
+
+    const clientId = createClientId();
+    awardXp(50);
+    playForestChime(783.99);
+    localStorage.setItem(todayKey, "1");
+
+    if (!navigator.onLine) {
+      await enqueueOfflineAction("checkin", { clientId }).catch(() => {});
+      markCheckedInUI(true);
+      showToast("Saved check-in offline");
+      return;
+    }
+
+    try {
+      const res = await fetchWithTimeout("/api/checkin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId }),
+      });
+      if (!res.ok) throw new Error("checkin failed");
+      const body = await res.json().catch(() => ({}));
+      if (typeof body.count === "number" && visitorCountEl) {
+        visitorCountEl.textContent = body.count.toLocaleString();
+      }
+      markCheckedInUI(false);
+      showToast("Checked in for today (+50 XP)");
+    } catch {
+      await enqueueOfflineAction("checkin", { clientId }).catch(() => {});
+      markCheckedInUI(true);
+      showToast("Saved check-in offline");
+    }
+  });
+
+  noteInput?.addEventListener("input", () => {
+    if (charCount) charCount.textContent = `${noteInput.value.length}/240`;
+  });
+
+  publishBtn?.addEventListener("click", async () => {
+    const rawInput = noteInput?.value.trim() || "";
+    if (rawInput.length < 4) {
+      showToast("Write at least 4 characters.");
+      return;
+    }
+    const pinPrefix = AppState.selectedWildlifePin;
+    const rawText =
+      pinPrefix && !rawInput.includes(pinPrefix)
+        ? `${pinPrefix} ${rawInput}`.slice(0, 240)
+        : rawInput;
+
+    const junctionId = junctionSelect?.value || "gate-a-limuru";
+    const selectedOptionText =
+      junctionSelect?.options?.[junctionSelect.selectedIndex]?.text || "Karura Trail";
+    const clientId = createClientId();
+    publishBtn.disabled = true;
+
+    const prependNoteToUI = (cleanText, timeLabel) => {
+      document.getElementById("empty-notes-placeholder")?.remove();
+      dispatchesContainer?.prepend(
+        createDispatchCard({
+          location: selectedOptionText,
+          time: timeLabel,
+          text: cleanText,
+        }),
+      );
+      if (noteInput) noteInput.value = "";
+      if (charCount) charCount.textContent = "0/240";
+    };
+
+    const payload = {
+      text: rawText,
+      location: selectedOptionText,
+      junctionId,
+      redact: false,
+      clientId,
+    };
+
+    if (!navigator.onLine) {
+      await enqueueOfflineAction("feedback", payload).catch(() => {});
+      AppState.trailNotes.unshift({
+        text: rawText,
+        location: selectedOptionText,
+        junctionId,
+        timestamp: new Date().toISOString(),
+        resolved: false,
+      });
+      mapController?.markOverlayDirty();
+      prependNoteToUI(rawText, "Tucked in pack");
+      showToast("Tucked into your pack for later");
+      publishBtn.disabled = false;
+      return;
+    }
+
+    try {
+      const res = await fetchWithTimeout("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        if (statusMsg) {
+          statusMsg.hidden = false;
+          statusMsg.className = "font-heading text-xs font-bold text-center text-[#ef4444]";
+          statusMsg.textContent = body.reason || body.error || "Could not post note.";
+        }
+        showToast(body.reason || "Please keep notes clean.");
+      } else {
+        prependNoteToUI(body.note?.text || rawText, "Just now");
+        if (body.note) {
+          AppState.trailNotes.unshift(body.note);
+          mapController?.markOverlayDirty();
+        }
+        awardXp(25);
+        if (statusMsg) {
+          statusMsg.hidden = false;
+          statusMsg.className = "font-heading text-xs font-bold text-center text-[#a7f3d0]";
+          statusMsg.textContent = body.reason || "Shared with fellow walkers.";
+        }
+        showToast("Note pinned to map (+25 XP)");
+      }
+    } catch {
+      await enqueueOfflineAction("feedback", payload).catch(() => {});
+      prependNoteToUI(rawText, "Tucked in pack");
+      showToast("Tucked into your pack for later");
+    } finally {
+      publishBtn.disabled = false;
+    }
+  });
+
+  const navSyncSpinner = document.getElementById("nav-journal-sync-spinner");
+  const feedSyncIcon = document.getElementById("feed-sync-icon");
+  const feedBadge = document.getElementById("feed-sync-badge");
+
+  function setSyncVisualState(state, detailText) {
+    if (state === "syncing") {
+      if (navSyncSpinner) navSyncSpinner.hidden = false;
+      if (feedSyncIcon) {
+        feedSyncIcon.textContent = "sync";
+        feedSyncIcon.classList.add("animate-spin");
+      }
+      if (feedBadge) feedBadge.textContent = detailText || "Packing notes...";
+    } else if (state === "queued") {
+      if (navSyncSpinner) navSyncSpinner.hidden = false;
+      if (feedSyncIcon) {
+        feedSyncIcon.textContent = "cloud_off";
+        feedSyncIcon.classList.remove("animate-spin");
+      }
+      if (feedBadge) feedBadge.textContent = detailText || "Tucked in pack";
+    } else {
+      if (navSyncSpinner) navSyncSpinner.hidden = true;
+      if (feedSyncIcon) {
+        feedSyncIcon.textContent = "backpack";
+        feedSyncIcon.classList.remove("animate-spin");
+      }
+      if (feedBadge) feedBadge.textContent = navigator.onLine ? "Saved to pack" : "Tucked in pack";
+    }
+  }
+
+  initOfflineSync({
+    onFlushed: ({ synced, lastCount }) => {
+      setSyncVisualState("idle");
+      if (typeof lastCount === "number" && visitorCountEl) {
+        visitorCountEl.textContent = lastCount.toLocaleString();
+      }
+      if (checkinText && localStorage.getItem(todayKey)) {
+        checkinText.textContent = "Done";
+      }
+      showToast(`Unpacked ${synced} trail note${synced === 1 ? "" : "s"}`);
+    },
+  });
+
+  const updateNetBadges = () => {
+    const online = navigator.onLine;
+    if (online) {
+      setSyncVisualState("syncing", "Packing notes...");
+      flushOfflineQueue()
+        .then(() => setSyncVisualState("idle"))
+        .catch(() => setSyncVisualState("idle"));
+    } else {
+      setSyncVisualState("queued", "Tucked in pack");
+    }
+  };
+  window.addEventListener("online", updateNetBadges);
+  window.addEventListener("offline", updateNetBadges);
+  updateNetBadges();
+}
+
+// ============================================================================
+// 11. CHECKPOINTS & BADGES VIEW
+// ============================================================================
+export function openBadgeModal(badge) {
+  AppState.activeModalBadge = badge;
+  AppState.badgeModalOpen = true;
+  const modal = document.getElementById("badge-modal");
+  if (!modal) return;
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  setTxt("modal-icon", badge.icon || "🏅");
+  setTxt("modal-title", badge.title);
+  setTxt("modal-category", String(badge.category || "trail").toUpperCase());
+  setTxt("modal-xp", badge.xpLabel || "+100 XP");
+  setTxt("modal-description", badge.lore || badge.desc);
+  setTxt("modal-perk", badge.perk || "Karura Checkpoint");
+
+  const statusBadge = document.getElementById("modal-status-badge");
+  if (statusBadge) {
+    statusBadge.textContent = badge.unlocked ? "UNLOCKED" : "LOCKED";
+    statusBadge.className = badge.unlocked
+      ? "bg-[#22c55e]/20 text-[#a7f3d0] text-[10px] font-mono px-2 py-0.5 rounded-full font-bold uppercase"
+      : "bg-[#0a140d] text-[#a6c2af] text-[10px] font-mono px-2 py-0.5 rounded-full font-bold uppercase";
+  }
+
+  modal.hidden = false;
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+}
+
+export function closeBadgeModal() {
+  AppState.badgeModalOpen = false;
+  const modal = document.getElementById("badge-modal");
+  if (modal) {
+    modal.hidden = true;
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+}
+
+async function shareAchievement(title, text) {
+  const shareData = {
+    title: title || "Karura Quest",
+    text: text || `${AppState.user.name} walked ${getWalkedKm()} km in Karura Forest!`,
+    url: window.location.origin,
+  };
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch {}
+  }
+  try {
+    await navigator.clipboard?.writeText(`${shareData.text} ${shareData.url}`);
+    showToast("Summary copied to clipboard");
+  } catch {
+    showToast("Ready to share");
+  }
+}
+
+function renderBadgesGrid() {
+  const grid = document.getElementById("badges-grid");
+  if (!grid) return;
+
+  const unlockedTotal = AppState.badges.filter((b) => b.unlocked).length;
+  const remainingTotal = AppState.badges.length - unlockedTotal;
+  const uEl = document.getElementById("unlocked-count-text");
+  const rEl = document.getElementById("remaining-count-text");
+  const ratioEl = document.getElementById("badges-synced-ratio");
+  if (uEl) uEl.textContent = `${unlockedTotal} Collected`;
+  if (rEl) rEl.textContent = `${remainingTotal} To Go`;
+  if (ratioEl) ratioEl.textContent = `${unlockedTotal} / ${AppState.badges.length}`;
+
+  const filtered = AppState.badges.filter(
+    (b) => AppState.badgeFilter === "all" || b.category === AppState.badgeFilter,
+  );
+
+  grid.replaceChildren();
+  filtered.forEach((b) => {
+    const card = document.createElement("div");
+    if (b.unlocked) {
+      card.className =
+        "badge-card passport-stamp-unlocked btn-gummy rounded-2xl p-4 flex flex-col items-center text-center cursor-pointer";
+      card.innerHTML = `
+        <div class="w-full flex items-center justify-between mb-1.5">
+          <span class="text-[10px] font-mono font-bold text-[#1b683b]">${b.xpLabel}</span>
+          <span class="passport-ink-seal text-[9px] font-mono px-2 py-0.5 rounded-full font-bold">STAMPED</span>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-[#132216] text-[#e9d8a6] flex items-center justify-center text-2xl my-1 shadow-md">
+          <span>${b.icon}</span>
+        </div>
+        <h3 class="font-heading text-sm font-black text-[#0a140d] mt-1 truncate w-full">${b.title}</h3>
+        <p class="text-[11px] text-[#132216]/80 font-semibold truncate w-full">${b.desc}</p>
+        <div class="mt-2.5 px-2.5 py-1 rounded-xl bg-[#2d9d5c] w-full text-[#06140b] text-[10px] font-mono font-bold">
+          ✓ ${b.progressText}
+        </div>
+      `;
+    } else {
+      card.className =
+        "badge-card passport-stamp-locked btn-gummy rounded-2xl p-4 flex flex-col items-center text-center cursor-pointer";
+      card.innerHTML = `
+        <div class="w-full flex items-center justify-between mb-1.5">
+          <span class="text-[10px] font-mono text-[#e9d8a6]/70">${b.xpLabel}</span>
+          <span class="bg-[#0a140d] text-[#9ab8a4] text-[9px] font-mono px-2 py-0.5 rounded-full">UNSTAMPED</span>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-[#0a140d] flex items-center justify-center text-2xl my-1 grayscale opacity-55">
+          <span>${b.icon}</span>
+        </div>
+        <h3 class="font-heading text-sm font-bold text-[#e9d8a6] mt-1 truncate w-full">${b.title}</h3>
+        <p class="text-[11px] text-[#9ab8a4] truncate w-full">${b.desc}</p>
+        <div class="mt-2.5 px-2.5 py-1 rounded-xl bg-[#0a140d] w-full text-[#e9d8a6]/85 text-[10px] font-mono">
+          ${b.progressText}
+        </div>
+      `;
+    }
+    card.addEventListener("click", () => openBadgeModal(b));
+    grid.appendChild(card);
+  });
+}
+
+function initBadgesView() {
+  const filterBtns = document.querySelectorAll(".badge-filter-btn");
+  filterBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      AppState.badgeFilter = btn.getAttribute("data-category") || "all";
+      filterBtns.forEach((b) => {
+        const active = b === btn;
+        b.className = active
+          ? "badge-filter-btn btn-gummy shrink-0 px-4 py-2 rounded-2xl bg-[#e9d8a6] text-[#0a140d] font-heading font-black text-xs shadow"
+          : "badge-filter-btn btn-gummy shrink-0 px-4 py-2 rounded-2xl bg-[#132216] text-[#e9d8a6] font-heading font-bold text-xs shadow";
+      });
+      renderBadgesGrid();
+    });
+  });
+
+  document.getElementById("wangari-medal-banner")?.addEventListener("click", () => {
+    openBadgeModal({
+      id: "wangari-medal",
+      title: "Wangari Maathai Seal",
+      icon: "🎖️",
+      category: "Conservation",
+      xpLabel: "+500 XP",
+      unlocked: AppState.badges.every((b) => b.unlocked),
+      lore: "Honors Nobel Peace Prize Laureate Prof. Wangari Maathai, whose Green Belt Movement saved Karura Forest.",
+      perk: "Collect all passport stamps across Karura to unlock",
+    });
+  });
+
+  document.getElementById("close-badge-modal-btn")?.addEventListener("click", closeBadgeModal);
+  document.getElementById("done-badge-modal-btn")?.addEventListener("click", closeBadgeModal);
+  const badgeModalEl = document.getElementById("badge-modal");
+  const badgeModalCard = document.getElementById("badge-modal-card");
+  badgeModalEl?.addEventListener("click", (e) => {
+    if (e.target === badgeModalEl || (badgeModalCard && !badgeModalCard.contains(e.target))) {
+      closeBadgeModal();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closePartySheet();
+      closePoiSheet();
+      closeBadgeModal();
+      closeFinishModal();
+      closeGatePassModal();
+    }
+  });
+
+  document.getElementById("share-badge-btn")?.addEventListener("click", () => {
+    const b = AppState.activeModalBadge;
+    shareAchievement(
+      `Karura Quest · ${b?.title || "Checkpoint"}`,
+      `${AppState.user.name} reached "${b?.title || "Karura Trail"}" in Karura Forest!`,
+    );
+  });
+
+  document.getElementById("bragToFriendsBtn")?.addEventListener("click", () => {
+    openFinishModal();
+  });
+
+  renderBadgesGrid();
+}
+
+// ============================================================================
+// 11b. v1.3: LIVE STEPS, EXPLORER PROFILE & "CAPTURE THE MOMENT"
+// ============================================================================
+function updateStepHud(steps, source) {
+  const countEl = document.getElementById("stepCountText");
+  const srcEl = document.getElementById("stepSourceBadge");
+  if (countEl) countEl.textContent = Math.round(steps).toLocaleString();
+  if (srcEl) srcEl.textContent = source === "motion" ? "sensor" : source === "gps" ? "gps" : "idle";
+}
+
+async function startStepTracking() {
+  try {
+    return Boolean(await AppState.stepCounter?.startMotion());
+  } catch (err) {
+    console.warn("[KaruraQuest] Motion sensor unavailable:", err);
+    return false;
+  }
+}
+
+function initStepCounter() {
+  AppState.stepCounter = createStepCounter({ onChange: updateStepHud });
+  updateStepHud(AppState.stepCounter.steps, AppState.stepCounter.source);
+  document.getElementById("stepHud")?.addEventListener("click", async () => {
+    const ok = await startStepTracking();
+    showToast(ok ? "Step sensor on. Walk and watch it count!" : "No motion sensor. Counting steps from GPS distance.");
+  });
+}
+
+function initProfileSave() {
+  const btn = document.getElementById("saveProfileBtn");
+  if (!btn) return;
+  const icon = document.getElementById("saveProfileIcon");
+  const reroll = document.getElementById("rerollNameBtn");
+
+  const render = () => {
+    const locked = AppState.profileLocked;
+    btn.setAttribute("aria-pressed", String(locked));
+    btn.setAttribute("aria-label", locked ? "Unlock explorer profile" : "Lock and save explorer profile");
+    btn.title = locked ? "Name locked on this phone (tap to unlock)" : "Lock explorer name on this phone";
+    btn.className = locked
+      ? "btn-gummy touch-target-44 shrink-0 w-10 h-10 rounded-xl bg-[#2d9d5c] text-[#0a140d] flex items-center justify-center transition-colors"
+      : "btn-gummy touch-target-44 shrink-0 w-10 h-10 rounded-xl bg-[#192d1e] text-[#e9d8a6] flex items-center justify-center transition-colors";
+    if (icon) icon.textContent = locked ? "lock" : "lock_open";
+    if (reroll) {
+      reroll.disabled = locked;
+      reroll.classList.toggle("opacity-45", locked);
+    }
+  };
+
+  btn.addEventListener("click", () => {
+    if (AppState.profileLocked) {
+      clearSavedProfile();
+      AppState.profileLocked = false;
+      showToast("Name unlocked · Tap Roll to change");
+    } else {
+      const saved = saveProfile({ name: AppState.user.name });
+      if (!saved) {
+        showToast("Couldn't save on this device.");
+        return;
+      }
+      AppState.profileLocked = true;
+      playForestChime(659.25);
+      showToast(`Locked & saved: ${AppState.user.name}`);
+    }
+    render();
+  });
+  render();
+}
+
+let captureFabTimer = null;
+
+/** Called whenever a junction unlocks: offers the "Capture the Moment" camera button. */
+function notifyPoiUnlocked(poi) {
+  if (!poi) return;
+  AppState.lastUnlockedPoi = poi;
+  const fab = document.getElementById("captureMomentFab");
+  const label = document.getElementById("captureMomentLabel");
+  const shortName = String(poi.popup?.title || poi.name || "").split("·")[0].trim();
+  if (fab) {
+    if (label) label.textContent = `Capture the Moment · ${shortName}`.slice(0, 44);
+    fab.hidden = false;
+    clearTimeout(captureFabTimer);
+    captureFabTimer = setTimeout(() => { fab.hidden = true; }, 20000);
+  }
+  if (AppState.selectedPoi?.id === poi.id) document.getElementById("poi-capture-btn")?.removeAttribute("hidden");
+}
+
+function initCaptureMoment() {
+  const modal = document.getElementById("photo-modal");
+  const video = document.getElementById("cameraVideo");
+  if (!modal || !video) return;
+  const $ = (id) => document.getElementById(id);
+  const preview = $("photoPreview");
+  const errorEl = $("photoError");
+  const shutter = $("shutterBtn");
+  const shareBtn = $("sharePhotoBtn");
+  const retakeBtn = $("retakePhotoBtn");
+  const pickLabel = $("photoPickLabel");
+  const fileInput = $("photoFileInput");
+  const ecoBadgeEl = $("photoEcoPhraseBadge");
+  const ecoChips = Array.from(document.querySelectorAll("#ecoFilterBar .eco-filter-chip"));
+
+  let stream = null;
+  let target = null;
+  let blob = null;
+  let previewUrl = null;
+  let lastSource = null;
+  let busy = false;
+  let currentEcoPhrase = ECO_FILTER_PHRASES[0];
+
+  function selectEcoPhrase(phrase) {
+    currentEcoPhrase = ECO_FILTER_PHRASES.includes(phrase) ? phrase : ECO_FILTER_PHRASES[0];
+    if (ecoBadgeEl) ecoBadgeEl.textContent = `🌿 ${currentEcoPhrase}`;
+    ecoChips.forEach((chip) => {
+      const active = chip.getAttribute("data-eco-phrase") === currentEcoPhrase;
+      chip.className = active
+        ? "eco-filter-chip btn-gummy shrink-0 px-3 py-1 rounded-full bg-[#2d9d5c] text-[#0a140d] font-heading font-black text-[11px]"
+        : "eco-filter-chip btn-gummy shrink-0 px-3 py-1 rounded-full bg-[#132216] text-[#a7f3d0] font-heading font-bold text-[11px]";
+    });
+  }
+
+  function randomizeEcoPhrase() {
+    const pick = ECO_FILTER_PHRASES[Math.floor(Math.random() * ECO_FILTER_PHRASES.length)];
+    selectEcoPhrase(pick);
+  }
+
+  ecoChips.forEach((chip) => {
+    chip.addEventListener("click", async () => {
+      selectEcoPhrase(chip.getAttribute("data-eco-phrase"));
+      if (lastSource && !video.hidden === false && blob) {
+        try {
+          showResult(await renderPhotoWithOverlay(lastSource, meta()));
+        } catch {}
+      }
+    });
+  });
+
+  const junctionName = () => String(target?.popup?.title || target?.name || "Karura Forest");
+  const meta = () => ({
+    junctionName: junctionName(),
+    steps: getEffectiveSteps(),
+    timestamp: new Date(),
+    ecoPhrase: currentEcoPhrase,
+    coords:
+      Number.isFinite(target?.position?.gpsLat) && Number.isFinite(target?.position?.gpsLng)
+        ? { lat: target.position.gpsLat, lng: target.position.gpsLng }
+        : null,
+  });
+
+  function setError(message) {
+    if (!errorEl) return;
+    errorEl.hidden = !message;
+    errorEl.textContent = message || "";
+  }
+
+  function showLive() {
+    blob = null;
+    lastSource = null;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+    if (preview) {
+      preview.hidden = true;
+      preview.removeAttribute("src");
+    }
+    video.hidden = false;
+    if (shutter) shutter.hidden = false;
+    if (shareBtn) shareBtn.hidden = true;
+    if (retakeBtn) retakeBtn.hidden = true;
+  }
+
+  function showResult(result) {
+    blob = result;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(result);
+    if (preview) {
+      preview.src = previewUrl;
+      preview.hidden = false;
+    }
+    if (shutter) shutter.hidden = true;
+    if (shareBtn) shareBtn.hidden = false;
+    if (retakeBtn) retakeBtn.hidden = false;
+    stopCamera(stream, video);
+    stream = null;
+  }
+
+  async function openCamera() {
+    setError("");
+    if (!cameraSupported() || (typeof window !== "undefined" && window.isSecureContext === false)) {
+      setError("Live camera needs a secure (https) connection. You can pick a photo instead.");
+      if (pickLabel) pickLabel.hidden = false;
+      return;
+    }
+    try {
+      stream = await startCamera(video, "environment");
+      if (pickLabel) pickLabel.hidden = true;
+    } catch (err) {
+      console.warn("[KaruraQuest] Camera error:", err);
+      setError(CAMERA_ERRORS[err?.name] || "Couldn't open the camera. You can pick a photo instead.");
+      if (pickLabel) pickLabel.hidden = false;
+    }
+  }
+
+  async function open(poi) {
+    const defaultMarker = (AppState.mapData?.markers || FALLBACK_MAP_DATA.markers)[0];
+    target = poi || AppState.lastUnlockedPoi || AppState.selectedPoi || defaultMarker;
+    if (!target) {
+      showToast("Reach a junction first to capture the moment.");
+      return;
+    }
+    closePoiSheet();
+    closePartySheet();
+    closeBadgeModal();
+    closeFinishModal();
+    randomizeEcoPhrase();
+    $("photoJunctionLabel").textContent = junctionName();
+    $("photoStepsLabel").textContent = `${getEffectiveSteps().toLocaleString()} steps`;
+    modal.hidden = false;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    showLive();
+    await openCamera();
+  }
+
+  function close() {
+    stopCamera(stream, video);
+    stream = null;
+    showLive();
+    setError("");
+    modal.hidden = true;
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+
+  async function capture() {
+    if (busy) return;
+    busy = true;
+    try {
+      const result = await renderPhotoWithOverlay(video, meta());
+      showResult(result);
+      playForestChime(880);
+    } catch (err) {
+      console.warn("[KaruraQuest] Capture failed:", err);
+      showToast("Camera isn't ready yet. Try again in a second.");
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function fromFile(file) {
+    if (!file || busy) return;
+    busy = true;
+    try {
+      let source;
+      try {
+        source = await createImageBitmap(file, { imageOrientation: "from-image" });
+      } catch {
+        source = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = URL.createObjectURL(file);
+        });
+      }
+      lastSource = source;
+      setError("");
+      showResult(await renderPhotoWithOverlay(source, meta()));
+    } catch (err) {
+      console.warn("[KaruraQuest] Photo import failed:", err);
+      showToast("Couldn't read that photo. Try another one.");
+    } finally {
+      busy = false;
+      if (fileInput) fileInput.value = "";
+    }
+  }
+
+  async function share() {
+    if (!blob) return;
+    try {
+      const outcome = await shareOrDownloadPhoto(blob, {
+        title: `${junctionName()} · Karura Quest`,
+        text: `${AppState.user.name} at ${junctionName()}, Karura Forest (${currentEcoPhrase}). #KaruraQuest`,
+        fileName: `karura-quest-${Date.now()}.jpg`,
+      });
+      if (outcome === "shared") showToast("Shared!");
+      else if (outcome === "downloaded") showToast("Saved to your photos. Share it from there!");
+    } catch (err) {
+      console.warn("[KaruraQuest] Share failed:", err);
+      showToast("Couldn't share. Try again.");
+    }
+  }
+
+  $("captureMomentFab")?.addEventListener("click", () => open(AppState.lastUnlockedPoi));
+  $("poi-capture-btn")?.addEventListener("click", () => open(AppState.selectedPoi));
+  $("badge-capture-btn")?.addEventListener("click", () => open(AppState.lastUnlockedPoi));
+  $("finish-capture-btn")?.addEventListener("click", () => open(AppState.lastUnlockedPoi));
+  $("closePhotoBtn")?.addEventListener("click", close);
+  shutter?.addEventListener("click", capture);
+  retakeBtn?.addEventListener("click", async () => {
+    randomizeEcoPhrase();
+    showLive();
+    await openCamera();
+  });
+  shareBtn?.addEventListener("click", share);
+  fileInput?.addEventListener("change", () => fromFile(fileInput.files?.[0]));
+  window.addEventListener("pagehide", () => stopCamera(stream, video));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && stream && !blob) {
+      stopCamera(stream, video);
+      stream = null;
+    }
+  });
+}
+
+// ============================================================================
+// 12. BOOTSTRAP SPA
+// ============================================================================
+function bootSpa() {
+  closePartySheet();
+  closePoiSheet();
+  closeBadgeModal();
+  closeFinishModal();
+  closeGatePassModal();
+  showMainView("splash");
+
+  const safeRun = (fn) => {
+    try {
+      fn();
+    } catch (err) {
+      console.error("[KaruraQuest] Init warning:", err);
+    }
+  };
+
+  safeRun(() => initSplashAndSession());
+  safeRun(() => initProfileSave());
+  safeRun(() => initStepCounter());
+  safeRun(() => initCaptureMoment());
+  let mapController = null;
+  safeRun(() => {
+    mapController = initForestCanvas();
+  });
+  safeRun(() => initPoiSheetEvents(mapController));
+  safeRun(() => initGatePassCalculatorModal());
+  safeRun(() => initSosModal(mapController));
+  safeRun(() => initRouteRecommenderModal(mapController));
+  safeRun(() => initSocketAndPartyLobby(mapController));
+  safeRun(() => initJournalAndOfflineSync(mapController));
+  safeRun(() => initRangerDeskView(mapController));
+  safeRun(() => initBadgesView());
+
+  if (window.location.pathname === "/ranger" || new URLSearchParams(window.location.search).get("view") === "ranger") {
+    navigateTo("ranger");
+    return;
+  }
+
+  const urlRoom = new URLSearchParams(window.location.search).get("room");
+  if (urlRoom && /^[a-zA-Z]{4}$/.test(urlRoom)) {
+    navigateTo("map");
+    const tiles = document.querySelectorAll(".code-tile");
+    urlRoom
+      .toUpperCase()
+      .split("")
+      .forEach((ch, idxNum) => {
+        if (tiles[idxNum]) tiles[idxNum].value = ch;
+      });
+    document.getElementById("jumpInBtn")?.click();
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", bootSpa);
+} else {
+  bootSpa();
+}

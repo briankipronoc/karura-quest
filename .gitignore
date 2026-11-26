@@ -1,0 +1,9 @@
+node_modules/
+data.json
+karura.sqlite
+karura.sqlite-shm
+karura.sqlite-wal
+.env
+*.log
+.DS_Store
+

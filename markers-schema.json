@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://karuraquest.app/schemas/markers.schema.json",
+  "title": "Karura Quest Map Configuration & Micro-Markers Schema",
+  "description": "Schema defining retro 2D grid coordinates, trail routes (5km, 10km, 15km, Cycling), Panya shortcuts, and specialized micro-markers (benches, parking, entry gates, and user-persona filters) for Karura Forest.",
+  "type": "object",
+  "required": ["mapMetadata", "routes", "panyaRoutes", "markers"],
+  "properties": {
+    "mapMetadata": {
+      "type": "object",
+      "required": ["name", "gridWidth", "gridHeight", "tileSizePx", "originGate"],
+      "properties": {
+        "name": { "type": "string", "example": "Karura Forest Central & Northern Sector" },
+        "gridWidth": { "type": "integer", "minimum": 10, "example": 32 },
+        "gridHeight": { "type": "integer", "minimum": 10, "example": 24 },
+        "tileSizePx": { "type": "integer", "enum": [16, 24, 32, 48], "default": 32 },
+        "originGate": { "type": "string", "example": "gate-a-limuru" }
+      }
+    },
+    "routes": {
+      "type": "array",
+      "description": "Primary color-coded official loops and trails in Karura Forest.",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "distanceKm", "colorHex", "routeType", "waypoints"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": ["route-5km-yellow", "route-10km-blue", "route-15km-green", "route-cycling-red"]
+          },
+          "name": { "type": "string" },
+          "distanceKm": { "type": "number", "minimum": 0.5 },
+          "colorHex": { "type": "string", "pattern": "^#([A-Fa-f0-9]{6})$" },
+          "routeType": { "type": "string", "enum": ["walking_running", "cycling_shared", "cycling_technical"] },
+          "elevationGainM": { "type": "integer", "minimum": 0 },
+          "surface": { "type": "string", "enum": ["murram", "dirt_singletrack", "paved_flat", "wooden_boardwalk"] },
+          "waypoints": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/$defs/gridCoord"
+            }
+          }
+        }
+      }
+    },
+    "panyaRoutes": {
+      "type": "array",
+      "description": "Hidden or dotted side-trail shortcuts ('Panya' routes) connecting main loops for quick exits or shorter walks.",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "connectsFrom", "connectsTo", "estimatedTimeSavedMins", "difficulty", "pathTiles"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^panya-[a-z0-9-]+$" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "connectsFrom": { "type": "string", "description": "Origin junction or marker ID" },
+          "connectsTo": { "type": "string", "description": "Destination junction or marker ID" },
+          "estimatedTimeSavedMins": { "type": "integer", "minimum": 1 },
+          "difficulty": { "type": "string", "enum": ["easy_flat", "narrow_footpath", "steep_steps", "muddy_when_wet"] },
+          "strollerFriendly": { "type": "boolean", "default": false },
+          "pathTiles": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/$defs/gridCoord"
+            }
+          }
+        }
+      }
+    },
+    "markers": {
+      "type": "array",
+      "description": "Interactive, clickable micro-markers across the forest grid.",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "category", "subType", "position", "personas", "popup"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "name": { "type": "string" },
+          "junctionNumber": {
+            "type": ["integer", "null"],
+            "description": "Official Karura numbered junction post if applicable (e.g., Junction 12)."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "logistics_comfort",
+              "panya_junction",
+              "kids_fun",
+              "elderly_accessible",
+              "runners",
+              "bike_riders",
+              "natural_landmark"
+            ]
+          },
+          "subType": {
+            "type": "string",
+            "enum": [
+              "parking_zone",
+              "entry_turnstile",
+              "rest_bench",
+              "playground",
+              "maze",
+              "monkey_spotting",
+              "trivia_checkpoint",
+              "flat_shaded_walk",
+              "elevation_notice",
+              "water_point",
+              "sprint_sector",
+              "bike_rental_hub",
+              "bike_repair_stand",
+              "single_track_branch",
+              "waterfall",
+              "mau_mau_caves",
+              "lily_lake"
+            ]
+          },
+          "position": {
+            "$ref": "#/$defs/gridCoord"
+          },
+          "personas": {
+            "type": "array",
+            "description": "User filter groups this marker belongs to.",
+            "items": {
+              "type": "string",
+              "enum": ["logistics", "panya", "kids", "elderly", "runners", "cyclists"]
+            },
+            "uniqueItems": true
+          },
+          "accessibility": {
+            "type": "object",
+            "properties": {
+              "wheelchairAccessible": { "type": "boolean" },
+              "canopyShadePercent": { "type": "integer", "minimum": 0, "maximum": 100 },
+              "maxGradientPercent": { "type": "number", "minimum": 0 },
+              "hasSeating": { "type": "boolean" }
+            }
+          },
+          "popup": {
+            "type": "object",
+            "required": ["title", "summary", "spriteIcon"],
+            "properties": {
+              "title": { "type": "string" },
+              "summary": { "type": "string" },
+              "spriteIcon": { "type": "string", "description": "Pixel art icon key rendered on the map and modal." },
+              "triviaQuestion": {
+                "type": "object",
+                "description": "Optional interactive eco-trivia for Kids' Fun checkpoints.",
+                "properties": {
+                  "question": { "type": "string" },
+                  "options": { "type": "array", "items": { "type": "string" } },
+                  "correctIndex": { "type": "integer", "minimum": 0 },
+                  "funFact": { "type": "string" }
+                }
+              },
+              "tips": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "gridCoord": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0, "description": "Tile X column on the 2D map grid" },
+        "y": { "type": "integer", "minimum": 0, "description": "Tile Y row on the 2D map grid" },
+        "gpsLat": { "type": "number", "description": "Optional real-world WGS84 Latitude (e.g., -1.2421)" },
+        "gpsLng": { "type": "number", "description": "Optional real-world WGS84 Longitude (e.g., 36.8295)" }
+      }
+    }
+  }
+}
+

@@ -1,0 +1,21 @@
+{
+  "name": "Karura Quest · 16-Bit Forest Trail Map",
+  "short_name": "Karura Quest",
+  "description": "Offline-ready 16-bit adventure map of Karura Forest. Find benches, panya shortcuts, kid spots, and check in.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f1e13",
+  "theme_color": "#0f1e13",
+  "categories": ["navigation", "sports", "travel", "games"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
+
