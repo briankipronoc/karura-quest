@@ -1094,6 +1094,7 @@ export function openFinishModal() {
   setTxt("finish-dist-val", `${getWalkedKm()} km`);
   setTxt("finish-time-val", `${getElapsedWalkMinutes()} min`);
   setTxt("finish-steps-val", getEffectiveSteps().toLocaleString());
+  setTxt("finish-hr-val", AppState.estimatedBpm ? `${AppState.estimatedBpm} bpm` : "-- bpm");
   setTxt("finish-jct-val", `${unlockedBadges.length} / ${AppState.badges.length}`);
   setTxt("finish-xp-val", `${AppState.user.totalXp} XP`);
 
@@ -1586,18 +1587,57 @@ function initSocketAndPartyLobby(mapController) {
   function updatePartyRosterDOM() {
     const count = AppState.peers.size;
     const nearbyPill = document.getElementById("nearbyCountPill");
+    const navPartyBadge = document.getElementById("nav-party-badge");
     const rosterLabel = document.getElementById("partyRosterLabel");
+    const rosterList = document.getElementById("partyRosterList");
     const socketBadge = document.getElementById("partySocketBadge");
     const leaveBtn = document.getElementById("leavePartyBtn");
     const preview = document.getElementById("partyCodePreview");
 
+    const renderMemberList = () => {
+      if (!rosterList) return;
+      rosterList.replaceChildren();
+      const myPos = mapController?.getPlayerTile?.() || { x: 4.5, y: 18.5 };
+      const myKm = ((getEffectiveSteps() * 0.762) / 1000).toFixed(2);
+      const myBpm = AppState.estimatedBpm ? `${AppState.estimatedBpm} bpm` : "idle";
+
+      const selfRow = document.createElement("div");
+      selfRow.className = "flex items-center justify-between gap-2 bg-[#132216] rounded-xl px-3 py-2";
+      selfRow.innerHTML = `
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#2d9d5c] shrink-0"></span>
+          <span class="font-heading font-black text-[#ecfdf5] truncate">${AppState.user.name} (You)</span>
+        </div>
+        <span class="font-mono text-[11px] text-[#a7f3d0] shrink-0">${myKm} km · ${myBpm}</span>
+      `;
+      rosterList.appendChild(selfRow);
+
+      for (const peer of AppState.peers.values()) {
+        const distMeters = Math.round(Math.hypot((peer.x ?? myPos.x) - myPos.x, (peer.y ?? myPos.y) - myPos.y) * 95);
+        const distText = distMeters >= 1000 ? `${(distMeters / 1000).toFixed(2)} km away` : `${distMeters} m away`;
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 bg-[#132216] rounded-xl px-3 py-2";
+        const dotColor = peer.avatarColor || "#f59e0b";
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${dotColor}"></span>
+            <span class="font-heading font-bold text-[#e9d8a6] truncate">${String(peer.name || "Explorer")}</span>
+          </div>
+          <span class="font-mono text-[11px] text-[#9ab8a4] shrink-0">${distText}</span>
+        `;
+        rosterList.appendChild(row);
+      }
+    };
+
     if (!AppState.roomCode) {
       if (nearbyPill) nearbyPill.textContent = "SOLO";
+      if (navPartyBadge) navPartyBadge.hidden = true;
       if (socketBadge) socketBadge.textContent = "SOLO";
       if (leaveBtn) leaveBtn.hidden = true;
       if (rosterLabel) {
         rosterLabel.textContent = "Share code to invite";
       }
+      renderMemberList();
       return;
     }
 
@@ -1606,6 +1646,10 @@ function initSocketAndPartyLobby(mapController) {
     }
     if (leaveBtn) leaveBtn.hidden = false;
     if (socketBadge) socketBadge.textContent = `ROOM ${AppState.roomCode}`;
+    if (navPartyBadge) {
+      navPartyBadge.hidden = false;
+      navPartyBadge.textContent = String(count + 1);
+    }
     if (nearbyPill) {
       nearbyPill.textContent = count > 0 ? `${count + 1} IN ${AppState.roomCode}` : `ROOM ${AppState.roomCode}`;
     }
@@ -1617,6 +1661,7 @@ function initSocketAndPartyLobby(mapController) {
         rosterLabel.textContent = "Share code to invite";
       }
     }
+    renderMemberList();
   }
 
   function buildJoinPayload(cleanCode) {
@@ -3969,10 +4014,35 @@ function initBadgesView() {
 // ============================================================================
 // 11b. v1.3: LIVE STEPS, EXPLORER PROFILE & "CAPTURE THE MOMENT"
 // ============================================================================
+const _stepHistory = [];
+
+function estimateHeartRateFromSteps(steps) {
+  const now = Date.now();
+  _stepHistory.push({ t: now, steps });
+  while (_stepHistory.length > 2 && now - _stepHistory[0].t > 20_000) {
+    _stepHistory.shift();
+  }
+  if (_stepHistory.length < 2 || steps <= 0) return null;
+  const dtMin = Math.max(0.05, (now - _stepHistory[0].t) / 60_000);
+  const deltaSteps = Math.max(0, steps - _stepHistory[0].steps);
+  const cadence = deltaSteps / dtMin;
+  if (cadence < 5) return 76;
+  return Math.min(162, Math.round(76 + cadence * 0.48));
+}
+
 function updateStepHud(steps, source) {
   const countEl = document.getElementById("stepCountText");
+  const kmEl = document.getElementById("kmCountText");
+  const hrEl = document.getElementById("hrBpmText");
   const srcEl = document.getElementById("stepSourceBadge");
-  if (countEl) countEl.textContent = Math.round(steps).toLocaleString();
+  const rounded = Math.round(steps);
+  const km = ((rounded * 0.762) / 1000).toFixed(2);
+  const bpm = estimateHeartRateFromSteps(rounded);
+  AppState.estimatedBpm = bpm;
+
+  if (countEl) countEl.textContent = rounded.toLocaleString();
+  if (kmEl) kmEl.textContent = `${km} km`;
+  if (hrEl) hrEl.textContent = bpm ? `♥ ${bpm}` : "♥ --";
   if (srcEl) srcEl.textContent = source === "motion" ? "sensor" : source === "gps" ? "gps" : "idle";
 }
 
@@ -4282,7 +4352,24 @@ function initCaptureMoment() {
 // ============================================================================
 // 12. BOOTSTRAP SPA
 // ============================================================================
+function initIntroSplash() {
+  const overlay = document.getElementById("introSplashOverlay");
+  if (!overlay) return;
+  let dismissed = false;
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
+    overlay.classList.add("is-fading");
+    window.setTimeout(() => {
+      overlay.hidden = true;
+    }, 560);
+  };
+  overlay.addEventListener("click", dismiss, { once: true });
+  window.setTimeout(dismiss, 1700);
+}
+
 function bootSpa() {
+  initIntroSplash();
   closePartySheet();
   closePoiSheet();
   closeBadgeModal();

@@ -165,15 +165,48 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   outline-offset: 2px;
 }
 
-/* Native <dialog> Modal Architecture */
+/* Native <dialog> Modal Architecture (Consistent bottom-sheet on mobile, centered on desktop) */
 dialog.kq-native-dialog {
-  margin: auto;
+  position: fixed;
+  inset: auto 0 0 0;
+  margin: 0;
   padding: 0;
   border: none;
   background: transparent;
   color: var(--kq-text);
-  max-width: min(26rem, calc(100vw - 1.5rem));
   width: 100%;
+  max-width: 100%;
+  max-height: 90dvh;
+}
+
+dialog.kq-native-dialog > div {
+  border-radius: 2rem 2rem 0 0;
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem);
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 640px) {
+  dialog.kq-native-dialog {
+    inset: 0;
+    margin: auto;
+    max-width: min(27rem, calc(100vw - 2rem));
+  }
+  dialog.kq-native-dialog > div {
+    border-radius: 2rem;
+    padding-bottom: 1.5rem;
+  }
+}
+
+/* Intro Splash Screen Fade */
+.intro-splash-overlay {
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.intro-splash-overlay.is-fading {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
 }
 
 dialog.kq-native-dialog[open] {
@@ -225,6 +258,7 @@ dialog.kq-native-dialog::backdrop {
 }
 
 /* UNIFIED SHEET & BACKDROP POSITIONING */
+/* Mobile (<640px): full-width flush bottom sheet; Desktop (>=640px): centered floating card */
 .kq-sheet {
   position: fixed;
   left: 0;
@@ -232,14 +266,15 @@ dialog.kq-native-dialog::backdrop {
   bottom: 0;
   z-index: 60;
   width: 100%;
-  max-width: 26rem;
+  max-width: 100%;
   margin-inline: auto;
   background-color: var(--kq-surface-card);
   border-radius: 2rem 2rem 0 0;
   box-shadow: var(--kq-shadow-sheet);
-  padding: 1rem 1.35rem max(env(safe-area-inset-bottom, 0px), 1.35rem);
-  max-height: 88dvh;
+  padding: 1rem 1.25rem max(env(safe-area-inset-bottom, 0px), 1.5rem);
+  max-height: 86dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
 }
 
@@ -260,6 +295,7 @@ dialog.kq-native-dialog::backdrop {
     left: 50%;
     right: auto;
     bottom: auto;
+    max-width: 27rem;
     border-radius: 2rem;
     padding: 1.5rem;
     max-height: 86dvh;
@@ -295,18 +331,20 @@ dialog.kq-native-dialog::backdrop {
 
 .kq-dialog-card {
   width: 100%;
-  max-width: 25.5rem;
+  max-width: 100%;
   background-color: var(--kq-surface-card);
   border-radius: 2rem 2rem 0 0;
   box-shadow: var(--kq-shadow-sheet);
-  padding: 1.35rem 1.35rem max(env(safe-area-inset-bottom, 0px), 1.35rem);
-  max-height: 90dvh;
+  padding: 1.25rem 1.25rem max(env(safe-area-inset-bottom, 0px), 1.5rem);
+  max-height: 88dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   position: relative;
 }
 
 @media (min-width: 640px) {
   .kq-dialog-card {
+    max-width: 27rem;
     border-radius: 2rem;
     padding: 1.5rem;
   }
