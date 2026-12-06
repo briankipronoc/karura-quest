@@ -195,3 +195,32 @@ export function detectActivityFromSpeed(speedKmh) {
   if (speedKmh >= 6.5) return "runner";
   return "hiker";
 }
+
+/**
+ * Estimate calories burned based on activity mode, steps and km.
+ * @param {{ steps?: number, km?: number, activityMode?: string }} opts
+ * @returns {number}
+ */
+export function estimateCalories({ steps = 0, km = 0, activityMode = "hiker" } = {}) {
+  const s = Math.max(0, Number(steps) || 0);
+  const d = Math.max(0, Number(km) || 0);
+  if (activityMode === "cyclist") return Math.round(d * 32);
+  if (activityMode === "runner") return Math.round(Math.max(s * 0.062, d * 68));
+  return Math.round(Math.max(s * 0.042, d * 52));
+}
+
+/**
+ * Return positive elevation gain in meters between two GPS altitude readings,
+ * filtering out <2m GPS vertical jitter.
+ * @param {number|null} prevAlt
+ * @param {number|null} nextAlt
+ * @returns {{ gain: number, anchor: number|null }}
+ */
+export function computeElevationGain(prevAlt, nextAlt) {
+  if (!Number.isFinite(nextAlt)) return { gain: 0, anchor: Number.isFinite(prevAlt) ? prevAlt : null };
+  if (!Number.isFinite(prevAlt)) return { gain: 0, anchor: nextAlt };
+  const diff = nextAlt - prevAlt;
+  if (diff >= 2 && diff <= 40) return { gain: Math.round(diff), anchor: nextAlt };
+  if (diff <= -2 && diff >= -40) return { gain: 0, anchor: nextAlt };
+  return { gain: 0, anchor: prevAlt };
+}

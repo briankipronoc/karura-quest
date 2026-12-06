@@ -200,3 +200,16 @@ test("trail-utils: detects Walk vs Run vs Ride from speed", () => {
   assert.equal(detectActivityFromSpeed(15.0), "cyclist");
   assert.equal(detectActivityFromSpeed(NaN), "hiker");
 });
+
+import { estimateCalories, computeElevationGain } from "../public/js/trail-utils.js";
+
+test("trail-utils: estimates calories and filters GPS elevation jitter", () => {
+  assert.ok(estimateCalories({ steps: 5000, km: 3.8, activityMode: "hiker" }) >= 200);
+  assert.ok(estimateCalories({ steps: 5000, km: 5, activityMode: "runner" }) > estimateCalories({ steps: 5000, km: 3.8, activityMode: "hiker" }));
+  assert.equal(estimateCalories({ steps: 0, km: 10, activityMode: "cyclist" }), 320);
+
+  assert.deepEqual(computeElevationGain(null, 1650), { gain: 0, anchor: 1650 });
+  assert.deepEqual(computeElevationGain(1650, 1651), { gain: 0, anchor: 1650 }); // <2m jitter ignored
+  assert.deepEqual(computeElevationGain(1650, 1658), { gain: 8, anchor: 1658 });
+  assert.deepEqual(computeElevationGain(1658, 1653), { gain: 0, anchor: 1653 });
+});

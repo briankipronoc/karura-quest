@@ -8,7 +8,7 @@
 
 - **Knows when you're really there.** At home the app is in **Preview**: plan routes, check fees, read notes. Once your GPS puts you inside Karura the top chip turns green (**In Karura**) and your dot follows you on the trail.
 - **Honest stamps.** Your Explorer's Passport starts at **0 / 7**. A stamp unlocks only when you walk up to that landmark. You can't earn them by tapping the map from your sofa.
-- **Walk tracking.** Tap **Start walk** and the bottom card shows **time, distance (km), steps, pace (min/km)** and an **estimated heart rate**. Pause and resume any time; tap **Finish** for your summary card. Stats only count while a walk is running, and screen wake-lock keeps tracking alive while you walk.
+- **Walk tracking.** Tap **Start walk** and the bottom card shows **time, distance (km), steps, pace (min/km)**, **estimated heart rate**, **calories (kcal)**, and **elevation climb (↑ m)**. Pause and resume any time; tap **Finish** for your summary card. Stats only count while a walk is running, and screen wake-lock keeps tracking alive while you walk.
 - **Turn-by-turn prompts & haptics.** When navigating to a junction, see the next landmark ahead and feel a gentle buzz when you arrive or unlock a stamp.
 - **Walk, Run, or Ride mode.** Pick what you're doing today on the welcome screen or tap the activity pill on the map—plus GPS speed automatically detects if you're running or cycling.
 - **Live active explorers counter.** See the real number of people currently using the app (and how many are physically inside Karura right now).

@@ -68,6 +68,9 @@ function createKaruraServer({
   rangerPin = DEFAULT_RANGER_PIN,
   rateLimitPerMin = 15,
 } = {}) {
+  if (dbPath && dbPath !== ":memory:") {
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  }
   const db = new DatabaseSync(dbPath);
   db.exec(`
     PRAGMA journal_mode = WAL;

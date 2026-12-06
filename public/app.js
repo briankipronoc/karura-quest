@@ -28,6 +28,8 @@ import {
   estimateBpm,
   ACTIVITY_META,
   detectActivityFromSpeed,
+  estimateCalories,
+  computeElevationGain,
 } from "./js/trail-utils.js";
 import {
   loadWalkHistory,
@@ -154,6 +156,8 @@ const AppState = {
   presence: "checking", // checking | inside | outside | denied
   walkSession: createWalkSession(),
   estimatedBpm: null,
+  elevationGainM: 0,
+  _lastAltitudeM: null,
   answeredTrivia: new Set(),
   badgeFilter: "all",
   badges: [
@@ -984,7 +988,9 @@ export function renderFinisherPostcard() {
 
   // Organic Inline Stamp Metrics (Distance · Steps · Time · Badges)
   const unlockedCount = AppState.badges.filter((b) => b.unlocked).length;
-  const metricsLine = `${getWalkedKm()} km  ·  ${getEffectiveSteps().toLocaleString()} steps  ·  ${getElapsedWalkMinutes()} min  ·  ${unlockedCount}/${AppState.badges.length} badges`;
+  const kcal = estimateCalories({ steps: getEffectiveSteps(), km: Number(getWalkedKm()), activityMode: AppState.activityMode });
+  const elevStr = AppState.elevationGainM > 0 ? `  ·  ↑${Math.round(AppState.elevationGainM)}m` : "";
+  const metricsLine = `${getWalkedKm()} km  ·  ${getEffectiveSteps().toLocaleString()} steps  ·  ${kcal} kcal${elevStr}`;
   ctx.fillStyle = "#132216";
   ctx.font = "700 12px 'Space Mono', monospace";
   ctx.fillText(metricsLine, wellX + 4, capY + 48);
@@ -2575,7 +2581,12 @@ function initForestCanvas() {
   // ------------------------------------------------------------------------
   function handleGpsFix(pos) {
     try {
-      const { latitude, longitude, accuracy, speed } = pos.coords;
+      const { latitude, longitude, accuracy, speed, altitude } = pos.coords;
+      if (AppState.walkSession.state === "active" && Number.isFinite(altitude)) {
+        const res = computeElevationGain(AppState._lastAltitudeM, altitude);
+        AppState._lastAltitudeM = res.anchor;
+        if (res.gain > 0) AppState.elevationGainM += res.gain;
+      }
       if (!AppState.activityAutoLocked && Number.isFinite(speed) && speed > 0.5) {
         const inferred = detectActivityFromSpeed(speed * 3.6);
         if (inferred !== AppState.activityMode) setActivityMode(inferred, { manual: false });
@@ -4330,8 +4341,14 @@ function renderWalkDock() {
   set("paceText", formatPace(s.paceSecPerKm()));
   set("hrBpmText", AppState.estimatedBpm ? String(AppState.estimatedBpm) : "--");
 
+  const kmVal = s.meters / 1000;
+  const kcal = estimateCalories({ steps: s.steps, km: kmVal, activityMode: AppState.activityMode });
+  set("kcalText", `${kcal} kcal`);
+  set("elevText", `↑ ${Math.round(AppState.elevationGainM || 0)} m climb`);
   const grid = document.getElementById("walkStatsGrid");
   if (grid) grid.hidden = !running;
+  const sub = document.getElementById("walkSubStats");
+  if (sub) sub.hidden = !running;
   const endBtn = document.getElementById("finishTrailBtn");
   if (endBtn) endBtn.hidden = !running;
 
@@ -4392,6 +4409,8 @@ function initWalkDock(mapController) {
       const me = mapController.getPlayerTile();
       AppState.walkHistory = [{ x: me.x, y: me.y }];
       AppState.estimatedBpm = null;
+      AppState.elevationGainM = 0;
+      AppState._lastAltitudeM = null;
       cadenceWindow.length = 0;
       showToast("Walk started. Enjoy the forest!");
     }
@@ -4866,9 +4885,18 @@ function initGpsCalibrator() {
     try {
       await navigator.clipboard?.writeText(txt);
       showToast("Calibration JSON copied!");
-    } catch {
-      showToast("Copy failed — check browser permissions.");
-    }
+      return;
+    } catch {}
+    const blob = new Blob([txt], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `karura-gps-pins-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast("Downloaded GPS calibration JSON!");
   });
 }
 
