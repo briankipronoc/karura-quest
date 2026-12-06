@@ -225,7 +225,13 @@ function createKaruraServer({
       }
 
       if (req.method === "GET" && url.pathname === "/api/stats") {
-        return send(res, 200, { count: getTodayCount(), notes: getRecentNotes() });
+        const live = realtime?.getPresenceSummary?.() || { onlineNow: 0, inKaruraNow: 0 };
+        return send(res, 200, { count: getTodayCount(), notes: getRecentNotes(), ...live });
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/live-count") {
+        const live = realtime?.getPresenceSummary?.() || { onlineNow: 0, inKaruraNow: 0 };
+        return send(res, 200, { ...live, checkedInToday: getTodayCount() });
       }
 
       if (req.method === "POST" && url.pathname === "/api/checkin") {

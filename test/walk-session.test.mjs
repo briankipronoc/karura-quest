@@ -191,3 +191,12 @@ test("walk-history: spot counts, trail stats and milestone messages", () => {
   assert.match(getMilestoneMessage({ weeklyWalks: 2, totalWalks: 6, trailName: "5km Waterfall Loop", trailCount: 5 }), /5x on 5km Waterfall Loop/);
   assert.equal(getMilestoneMessage({ weeklyWalks: 2, totalWalks: 4, trailName: "5km Waterfall Loop", trailCount: 2 }), null);
 });
+
+import { detectActivityFromSpeed } from "../public/js/trail-utils.js";
+
+test("trail-utils: detects Walk vs Run vs Ride from speed", () => {
+  assert.equal(detectActivityFromSpeed(4.5), "hiker");
+  assert.equal(detectActivityFromSpeed(8.2), "runner");
+  assert.equal(detectActivityFromSpeed(15.0), "cyclist");
+  assert.equal(detectActivityFromSpeed(NaN), "hiker");
+});

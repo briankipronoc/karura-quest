@@ -177,3 +177,21 @@ export function estimateBpm(stepsPerMin) {
   if (stepsPerMin < 5) return 76;
   return Math.min(162, Math.round(76 + stepsPerMin * 0.48));
 }
+
+export const ACTIVITY_META = {
+  hiker: { label: "Walk", emoji: "🥾" },
+  runner: { label: "Run", emoji: "🏃" },
+  cyclist: { label: "Ride", emoji: "🚲" },
+};
+
+/**
+ * Infer activity mode from GPS ground speed (km/h).
+ * @param {number} speedKmh
+ * @returns {"hiker"|"runner"|"cyclist"}
+ */
+export function detectActivityFromSpeed(speedKmh) {
+  if (!Number.isFinite(speedKmh) || speedKmh < 0) return "hiker";
+  if (speedKmh >= 11) return "cyclist";
+  if (speedKmh >= 6.5) return "runner";
+  return "hiker";
+}

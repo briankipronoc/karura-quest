@@ -161,6 +161,18 @@
 
         <!-- Mode Selector -->
         <div class="space-y-2 text-left">
+          <div class="flex items-center justify-between px-1">
+            <p class="font-heading font-extrabold text-xs text-[#e9d8a6]">What are you doing today?</p>
+            <span id="splashLiveBadge" class="font-mono text-[10px] text-[#a7f3d0]">🟢 Live</span>
+          </div>
+          <div id="activitySelector" class="grid grid-cols-3 gap-2">
+            <button type="button" data-activity="hiker" aria-pressed="true" class="activity-pill mode-pill-active rounded-2xl py-2.5 px-2 text-center font-heading font-black text-xs">🥾 Walk</button>
+            <button type="button" data-activity="runner" aria-pressed="false" class="activity-pill mode-pill-inactive rounded-2xl py-2.5 px-2 text-center font-heading font-black text-xs">🏃 Run</button>
+            <button type="button" data-activity="cyclist" aria-pressed="false" class="activity-pill mode-pill-inactive rounded-2xl py-2.5 px-2 text-center font-heading font-black text-xs">🚲 Ride</button>
+          </div>
+        </div>
+
+        <div class="space-y-2 text-left">
           <p class="font-heading font-extrabold text-xs text-[#e9d8a6] px-1">
             Select your path:
           </p>
@@ -313,15 +325,21 @@
     <div class="absolute left-0 right-0 z-30 px-3 pointer-events-none" style="bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px));">
       <div class="walk-card pointer-events-auto max-w-md mx-auto">
         <div class="flex items-center justify-between gap-2">
-          <p id="walkDockHint" class="text-[12px] font-bold text-[#9ab8a4] truncate">Finding you…</p>
+          <div class="flex items-center gap-2 min-w-0">
+            <p id="walkDockHint" class="text-[12px] font-bold text-[#9ab8a4] truncate">Finding you…</p>
+            <span id="liveUsersText" class="shrink-0 font-mono text-[10px] font-bold text-[#a7f3d0] bg-[#0a140d]/80 px-2 py-0.5 rounded-full">🟢 1 online</span>
+          </div>
           <div class="flex items-center gap-1.5 shrink-0">
+            <button id="activityModeCycleBtn" type="button" class="kq-btn kq-btn-ghost kq-btn-sm" title="Switch between Walking, Running, or Cycling">
+              <span id="activityModeLabel">🥾 Walk</span>
+            </button>
             <button id="captureMomentFab" type="button" hidden class="kq-btn kq-btn-ghost kq-btn-sm">
               <span class="material-symbols-outlined text-[16px]" aria-hidden="true">photo_camera</span>
               <span id="captureMomentLabel">Photo</span>
             </button>
             <button id="routeRecommenderFab" type="button" class="kq-btn kq-btn-ghost kq-btn-sm" aria-label="Help me pick a trail">
               <span class="material-symbols-outlined text-[16px] text-[#f59e0b]" aria-hidden="true">lightbulb</span>
-              <span>Pick a trail</span>
+              <span>Pick</span>
             </button>
           </div>
         </div>

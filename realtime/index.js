@@ -27,6 +27,19 @@ function attachRealtime(httpServer, { moderate, origins } = {}) {
   const rooms = new Rooms({ isSafeCode: isClean });
   const tag = new TagGames(rooms);
 
+  const getPresenceSummary = () => {
+    let onlineNow = 0;
+    let inKaruraNow = 0;
+    for (const s of io.sockets.sockets.values()) {
+      onlineNow += 1;
+      if (s.data.inKarura) inKaruraNow += 1;
+    }
+    return { onlineNow, inKaruraNow };
+  };
+  const broadcastPresence = () => {
+    io.emit("presence:count", getPresenceSummary());
+  };
+
   io.use((socket, next) => {
     const rawClientId = socket.handshake.auth?.clientId;
     const clientId = typeof rawClientId === "string" && /^[a-zA-Z0-9_-]{6,64}$/.test(rawClientId) ? rawClientId : null;
@@ -44,6 +57,8 @@ function attachRealtime(httpServer, { moderate, origins } = {}) {
 
   io.on("connection", (socket) => {
     const me = socket.data.member;
+    socket.data.inKarura = false;
+    broadcastPresence();
     const reply = (cb) => (typeof cb === "function" ? cb : () => {});
 
     const leaveRoom = () => {
@@ -167,10 +182,21 @@ function attachRealtime(httpServer, { moderate, origins } = {}) {
       if (code) socket.to(code).volatile.emit("peer:pos", { id: me.id, ...pos, it: tag.isIt(code, me.id) });
     });
 
-    socket.on("disconnect", leaveRoom);
+    socket.on("presence:state", (p) => {
+      const next = Boolean(p?.inKarura);
+      if (socket.data.inKarura !== next) {
+        socket.data.inKarura = next;
+        broadcastPresence();
+      }
+    });
+
+    socket.on("disconnect", () => {
+      leaveRoom();
+      broadcastPresence();
+    });
   });
 
-  return { io, rooms, close: () => new Promise((res) => io.close(res)) };
+  return { io, rooms, getPresenceSummary, close: () => new Promise((res) => io.close(res)) };
 }
 
 module.exports = attachRealtime;

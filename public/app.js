@@ -26,6 +26,8 @@ import {
   formatDuration,
   formatPace,
   estimateBpm,
+  ACTIVITY_META,
+  detectActivityFromSpeed,
 } from "./js/trail-utils.js";
 import {
   loadWalkHistory,
@@ -97,6 +99,9 @@ function getOrCreateTabClientId() {
 const AppState = {
   currentView: "splash",
   explorationMode: "solo",
+  activityMode: "hiker", // hiker | runner | cyclist
+  activityAutoLocked: false,
+  livePresence: { onlineNow: 1, inKaruraNow: 0 },
   partySheetOpen: false,
   poiSheetOpen: false,
   badgeModalOpen: false,
@@ -262,11 +267,40 @@ function renderPresenceChip() {
   if (text) text.textContent = label;
 }
 
+function renderLiveCountUI() {
+  const { onlineNow = 1, inKaruraNow = 0 } = AppState.livePresence || {};
+  const label = inKaruraNow > 0 ? `🟢 ${onlineNow} online · ${inKaruraNow} in Karura` : `🟢 ${Math.max(1, onlineNow)} online`;
+  const mapEl = document.getElementById("liveUsersText");
+  const splashEl = document.getElementById("splashLiveBadge");
+  if (mapEl) mapEl.textContent = label;
+  if (splashEl) splashEl.textContent = label;
+}
+
+function setActivityMode(mode, { manual = true, silent = false } = {}) {
+  const valid = mode in ACTIVITY_META ? mode : "hiker";
+  AppState.activityMode = valid;
+  if (manual) AppState.activityAutoLocked = true;
+  const meta = ACTIVITY_META[valid];
+  const lbl = document.getElementById("activityModeLabel");
+  if (lbl) lbl.textContent = `${meta.emoji} ${meta.label}`;
+  document.querySelectorAll("#activitySelector .activity-pill").forEach((btn) => {
+    const active = btn.getAttribute("data-activity") === valid;
+    btn.setAttribute("aria-pressed", String(active));
+    btn.className = active
+      ? "activity-pill mode-pill-active rounded-2xl py-2.5 px-2 text-center font-heading font-black text-xs"
+      : "activity-pill mode-pill-inactive rounded-2xl py-2.5 px-2 text-center font-heading font-black text-xs";
+  });
+  if (!silent) showToast(`${meta.emoji} Switched to ${meta.label} mode`);
+}
+
 function setPresence(next) {
   if (AppState.presence === next) return;
   AppState.presence = next;
   renderPresenceChip();
   renderWalkDock();
+  if (AppState.socket?.connected) {
+    AppState.socket.emit("presence:state", { inKarura: next === "inside" });
+  }
   if (next === "inside") showToast("You're in Karura. Tap Start walk when you're ready.");
   else if (next === "outside") showToast("You're not at Karura yet. Preview mode: plan your route, stamps unlock on the trail.");
   else if (next === "denied") showToast("Location is off. Preview mode only.");
@@ -1471,6 +1505,18 @@ function initSplashAndSession() {
     playForestChime(659.25);
   });
 
+  document.querySelectorAll("#activitySelector .activity-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setActivityMode(btn.getAttribute("data-activity") || "hiker", { manual: true });
+    });
+  });
+  document.getElementById("activityModeCycleBtn")?.addEventListener("click", () => {
+    const order = ["hiker", "runner", "cyclist"];
+    const next = order[(order.indexOf(AppState.activityMode) + 1) % order.length];
+    setActivityMode(next, { manual: true });
+  });
+  setActivityMode(AppState.activityMode, { manual: false, silent: true });
+
   const modeBtns = document.querySelectorAll("#modeSelector .mode-pill");
   const enterBtnLabel = document.getElementById("enterForestBtnLabel");
   modeBtns.forEach((btn) => {
@@ -1548,6 +1594,7 @@ function initSocketAndPartyLobby(mapController) {
       rx: prev ? prev.rx : gx,
       ry: prev ? prev.ry : gy,
       color: peer.avatarColor || "#ff9800",
+      mode: peer.mode || (prev ? prev.mode : "hiker"),
       stats: peer.stats || (prev ? prev.stats : null) || null,
     });
     mapController.markDirty();
@@ -1630,9 +1677,10 @@ function initSocketAndPartyLobby(mapController) {
         const metres = Math.round(Math.hypot((peer.x ?? myPos.x) - myPos.x, (peer.y ?? myPos.y) - myPos.y) * METERS_PER_TILE);
         const away = metres >= 1000 ? `${(metres / 1000).toFixed(1)} km away` : `${metres} m away`;
         const st = peer.stats;
+        const pMeta = ACTIVITY_META[peer.mode] || ACTIVITY_META.hiker;
         rosterList.append(
           memberRow(
-            String(peer.name || "Explorer"),
+            `${pMeta.emoji} ${String(peer.name || "Explorer")}`,
             peer.color || "#f59e0b",
             st ? `${st.km.toFixed(2)} km · ${st.steps.toLocaleString()} steps` : "Joined",
             st && st.walking ? `Walking · ${away}` : away,
@@ -1684,13 +1732,23 @@ function initSocketAndPartyLobby(mapController) {
 
   let lastRosterPaintAt = 0;
 
+  fetch("/api/live-count")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (d && typeof d.onlineNow === "number") {
+        AppState.livePresence = { onlineNow: d.onlineNow, inKaruraNow: d.inKaruraNow || 0 };
+        renderLiveCountUI();
+      }
+    })
+    .catch(() => {});
+
   // Share your walk stats with the party every few seconds, even while standing still.
   setInterval(() => {
     if (AppState.partySheetOpen) updatePartyRosterDOM();
     const sock = AppState.socket;
     if (sock?.connected && AppState.roomCode) {
       const p = mapController.getPlayerTile();
-      sock.volatile.emit("pos", { x: p.x, y: p.y, mode: "hiker", stats: currentWalkStats() });
+      sock.volatile.emit("pos", { x: p.x, y: p.y, mode: AppState.activityMode, stats: currentWalkStats() });
     }
   }, 3000);
   updatePartyRosterDOM();
@@ -1721,6 +1779,7 @@ function initSocketAndPartyLobby(mapController) {
 
     socket.on("connect", () => {
       AppState.socketConnected = true;
+      socket.emit("presence:state", { inKarura: isLive() });
       if (AppState.roomCode) {
         socket.emit("join_room", buildJoinPayload(AppState.roomCode), (res) => {
           if (res?.ok) {
@@ -1737,6 +1796,13 @@ function initSocketAndPartyLobby(mapController) {
       AppState.socketConnected = false;
     });
 
+    socket.on("presence:count", (summary) => {
+      if (summary && typeof summary.onlineNow === "number") {
+        AppState.livePresence = summary;
+        renderLiveCountUI();
+      }
+    });
+
     socket.on("peer:join", (peer) => {
       if (!AppState.roomCode) return;
       upsertPeer(peer);
@@ -1751,6 +1817,7 @@ function initSocketAndPartyLobby(mapController) {
         existing.x = pos.x;
         existing.y = pos.y;
         existing.it = Boolean(pos.it);
+        if (pos.mode) existing.mode = pos.mode;
         if (pos.stats) existing.stats = pos.stats;
         mapController.markDirty();
         const nowMs = performance.now();
@@ -2508,7 +2575,11 @@ function initForestCanvas() {
   // ------------------------------------------------------------------------
   function handleGpsFix(pos) {
     try {
-      const { latitude, longitude, accuracy } = pos.coords;
+      const { latitude, longitude, accuracy, speed } = pos.coords;
+      if (!AppState.activityAutoLocked && Number.isFinite(speed) && speed > 0.5) {
+        const inferred = detectActivityFromSpeed(speed * 3.6);
+        if (inferred !== AppState.activityMode) setActivityMode(inferred, { manual: false });
+      }
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
       // A very rough fix (cell tower, Wi-Fi guess) can't say where you are. Keep waiting.
       if (Number.isFinite(accuracy) && accuracy > 300) return;
@@ -3187,7 +3258,7 @@ function initForestCanvas() {
         }
         if (AppState.socket?.connected && AppState.roomCode && now - lastEmitAt > 120) {
           lastEmitAt = now;
-          AppState.socket.volatile.emit("pos", { x: player.x, y: player.y, mode: "hiker", stats: currentWalkStats() });
+          AppState.socket.volatile.emit("pos", { x: player.x, y: player.y, mode: AppState.activityMode, stats: currentWalkStats() });
         }
       }
 
