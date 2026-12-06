@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon-192.svg" type="image/svg+xml" />
-  <title>Karura Quest v1.6 · Karura Forest Trail Companion</title>
+  <title>Karura Quest · Karura Forest Trail Companion</title>
 
   <!-- Google Fonts: Nunito, Quicksand, Space Mono & Material Symbols -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -221,137 +221,130 @@
     <canvas id="forestGladeCanvas" class="relative z-10 w-full h-full block cursor-grab active:cursor-grabbing touch-none"></canvas>
     <div id="tapRipple" class="absolute pointer-events-none rounded-full border-2 border-[#a7f3d0] bg-[#2d9d5c]/25 w-10 h-10 -ml-5 -mt-5 hidden z-20"></div>
 
-    <!-- CONSOLIDATED TOP HUD BAR -->
+    <!-- TOP BAR: who/where you are + tools -->
     <div class="absolute top-0 left-0 right-0 pt-safe z-30 px-3 flex flex-col gap-2 pointer-events-none">
       <div class="flex items-center justify-between gap-2">
-        <div class="hud-unified-pill pointer-events-auto gap-1 min-w-0">
-          <button id="mePillBtn" type="button" class="btn-gummy flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full text-left min-w-0">
-            <span class="w-2 h-2 rounded-full bg-[#2d9d5c] shrink-0"></span>
-            <span id="map-player-name" class="font-heading font-black text-xs sm:text-sm text-[#ecfdf5] truncate max-w-[82px] sm:max-w-[140px]">Explorer</span>
-            <span id="map-level-badge" class="px-1.5 py-0.5 text-[10px] font-bold font-mono rounded-full bg-[#0a140d] text-[#e9d8a6] shrink-0">Lv.1</span>
-          </button>
-          <span id="map-player-status" class="visually-hidden">Gate A (J1)</span>
-          <span class="w-1 h-1 rounded-full bg-[#9ab8a4]/35 shrink-0" aria-hidden="true"></span>
-          <button id="stepHud" type="button" aria-live="polite" aria-label="Distance, steps, and estimated heart rate" class="btn-gummy flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-[#e9d8a6] font-heading font-extrabold text-[11px] shrink-0">
-            <span id="kmCountText" class="font-mono font-bold text-[#a7f3d0]">0.0 km</span>
-            <span class="text-[#9ab8a4]/50">·</span>
-            <span id="stepCountText" class="font-mono font-bold text-[#f59e0b]">0</span>
-            <span class="text-[10px] text-[#9ab8a4] font-bold hidden sm:inline">steps</span>
-            <span class="text-[#9ab8a4]/50">·</span>
-            <span id="hrBpmText" class="font-mono font-bold text-[#fca5a5]" title="Estimated BPM from walking pace">♥ --</span>
-            <span id="stepSourceBadge" class="visually-hidden">idle</span>
-          </button>
-        </div>
+        <button id="mePillBtn" type="button" class="kq-chip pointer-events-auto min-w-0 pl-1.5 pr-3" aria-label="Center map on me">
+          <span id="presenceChip" data-state="checking" class="presence-chip">
+            <span class="presence-dot" aria-hidden="true"></span>
+            <span id="presenceChipText">Finding you…</span>
+          </span>
+          <span id="map-player-name" class="font-heading font-extrabold text-[13px] text-[#ecfdf5] truncate max-w-[92px] sm:max-w-[160px]">Explorer</span>
+          <span id="map-level-badge" class="font-mono text-[10px] text-[#9ab8a4] shrink-0">Lv.1</span>
+        </button>
+        <span id="map-player-status" class="visually-hidden">Gate A (J1)</span>
+        <span id="stepSourceBadge" class="visually-hidden">idle</span>
 
-        <!-- Right Map Controls: ICE Safety + Grouped Utility Capsule (Rates, GPS, Sound) -->
         <div class="pointer-events-auto flex items-center gap-1.5 shrink-0">
-          <button id="sosHudBtn" type="button" aria-label="SOS and Emergency ICE Contact" class="btn-gummy btn-matte-sos touch-target-44 px-2.5 h-9 rounded-full flex items-center gap-1 shadow-xl font-heading font-black text-[11px]">
-            <span class="material-symbols-outlined text-[15px] text-[#ef4444]" aria-hidden="true">sos</span>
-            <span class="hidden sm:inline">ICE</span>
+          <button id="sosHudBtn" type="button" aria-label="Emergency contact and nearest exit" class="kq-icon-btn kq-icon-btn-sos">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">sos</span>
           </button>
-          <div class="flex items-center bg-[#132216]/95 rounded-full p-0.5 shadow-xl gap-0.5">
-            <button id="openGatePassBtn" type="button" aria-label="Gate Entry & Bike Calculator" class="btn-gummy w-9 h-9 rounded-full text-[#e9d8a6] flex items-center justify-center">
-              <span class="material-symbols-outlined text-[18px] text-[#f59e0b]" aria-hidden="true">payments</span>
+          <div class="kq-tool-group">
+            <button id="openGatePassBtn" type="button" aria-label="Gate fees and bike hire" class="kq-icon-btn">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">confirmation_number</span>
             </button>
-            <button id="recenterBtn" type="button" aria-label="Use GPS or center on me" class="btn-gummy w-9 h-9 rounded-full text-[#a7f3d0] flex items-center justify-center">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">my_location</span>
+            <button id="openGuideBtn" type="button" aria-label="How to use Karura Quest" class="kq-icon-btn">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">help</span>
             </button>
-            <button id="audioToggleBtn" type="button" aria-label="Toggle sound" class="btn-gummy w-9 h-9 rounded-full text-[#e9d8a6] flex items-center justify-center">
+            <button id="audioToggleBtn" type="button" aria-label="Toggle sound" class="kq-icon-btn">
               <span id="audioIcon" class="material-symbols-outlined text-[18px]" aria-hidden="true">volume_up</span>
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Crisp Transit Color-Coded Trail Legend & Filter Bar -->
-      <div id="routeFilterBar" class="pointer-events-auto flex items-center gap-1.5 overflow-x-auto py-0.5">
-        <button type="button" data-route="all" class="route-chip btn-gummy shrink-0 px-3 py-1.5 rounded-full bg-[#2d9d5c] text-[#0a140d] font-heading font-extrabold text-[11px] shadow">All Trails</button>
-        <button type="button" data-route="route-15km-green" class="route-chip btn-gummy shrink-0 px-3 py-1.5 rounded-full bg-[#132216]/95 text-[#4ade80] font-heading font-bold text-[11px] flex items-center gap-1.5 shadow">
-          <span class="w-2.5 h-1 rounded-full bg-[#22c55e]"></span> Walking (15km)
-        </button>
-        <button type="button" data-route="route-5km-yellow" class="route-chip btn-gummy shrink-0 px-3 py-1.5 rounded-full bg-[#132216]/95 text-[#a7f3d0] font-heading font-bold text-[11px] flex items-center gap-1.5 shadow">
-          <span class="w-2.5 h-1 rounded-full bg-[#34d399]"></span> Waterfall (5km)
-        </button>
-        <button type="button" data-route="route-10km-blue" class="route-chip btn-gummy shrink-0 px-3 py-1.5 rounded-full bg-[#132216]/95 text-[#38bdf8] font-heading font-bold text-[11px] flex items-center gap-1.5 shadow">
-          <span class="w-2.5 h-1 rounded-full bg-[#38bdf8]"></span> Running (10km)
-        </button>
-        <button type="button" data-route="route-cycling-red" class="route-chip btn-gummy shrink-0 px-3 py-1.5 rounded-full bg-[#132216]/95 text-[#fb923c] font-heading font-bold text-[11px] flex items-center gap-1.5 shadow">
-          <span class="w-2.5 h-1 rounded-full bg-[#f97316]"></span> Cycling (12km)
-        </button>
-        <button type="button" data-route="panya" class="route-chip btn-gummy shrink-0 px-3 py-1.5 rounded-full bg-[#132216]/95 text-[#e9d8a6] font-heading font-bold text-[11px] flex items-center gap-1.5 shadow">
-          <span class="font-mono text-[10px] text-[#e9d8a6] tracking-tighter">•••</span> Panya Shortcuts
-        </button>
-        <button type="button" data-route="benches" class="route-chip btn-gummy shrink-0 px-3 py-1.5 rounded-full bg-[#132216]/95 text-[#e9d8a6] font-heading font-bold text-[11px] flex items-center gap-1.5 shadow">
-          <span aria-hidden="true">🪑</span> Benches
-        </button>
+      <!-- Trail filter: colour key and filter in one row -->
+      <div id="routeFilterBar" class="pointer-events-auto flex items-center gap-1.5 overflow-x-auto -mx-3 px-3 pb-0.5">
+        <button type="button" data-route="all" class="route-chip route-chip-active">All trails</button>
+        <button type="button" data-route="route-5km-yellow" class="route-chip"><i style="background:#34d399"></i>5 km Waterfall</button>
+        <button type="button" data-route="route-10km-blue" class="route-chip"><i style="background:#38bdf8"></i>10 km Run</button>
+        <button type="button" data-route="route-15km-green" class="route-chip"><i style="background:#22c55e"></i>15 km Loop</button>
+        <button type="button" data-route="route-cycling-red" class="route-chip"><i style="background:#f97316"></i>12 km Bike</button>
+        <button type="button" data-route="panya" class="route-chip"><i class="route-chip-dashed"></i>Panya paths</button>
+        <button type="button" data-route="benches" class="route-chip">Benches</button>
       </div>
 
-      <!-- EAT Sunset Alert Banner & Live Navigation Banner -->
-      <div id="sunsetAlertBanner" hidden class="pointer-events-auto bg-[#f59e0b] text-[#0a140d] rounded-2xl px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-2 max-w-md mx-auto w-full">
+      <!-- Sunset warning & live directions -->
+      <div id="sunsetAlertBanner" hidden class="pointer-events-auto kq-banner kq-banner-amber">
         <div class="flex items-center gap-2 min-w-0">
           <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">wb_twilight</span>
-          <div id="sunsetCountdownText" class="font-heading font-black text-xs leading-tight truncate">Gates close at 18:00 EAT</div>
+          <div id="sunsetCountdownText" class="font-heading font-extrabold text-[13px] leading-tight truncate">Gates close at 18:00</div>
         </div>
-        <button id="routeNearestGateBtn" type="button" class="btn-gummy shrink-0 px-3 py-1.5 rounded-xl bg-[#0a140d] text-[#e9d8a6] font-heading font-black text-[11px] flex items-center gap-1">
-          <span class="material-symbols-outlined text-[15px] text-[#2d9d5c]" aria-hidden="true">directions_run</span>
-          <span>Nearest Exit</span>
-        </button>
+        <button id="routeNearestGateBtn" type="button" class="kq-btn kq-btn-dark kq-btn-sm shrink-0">Nearest exit</button>
       </div>
 
-      <div id="navHudBanner" hidden class="pointer-events-auto bg-[#132216]/95 backdrop-blur-xl rounded-2xl px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-2 max-w-md mx-auto w-full">
+      <div id="navHudBanner" hidden class="pointer-events-auto kq-banner">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-8 h-8 rounded-xl bg-[#f59e0b] text-[#0a140d] flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">navigation</span>
-          </div>
+          <span class="material-symbols-outlined text-[22px] text-[#f59e0b] shrink-0" aria-hidden="true">near_me</span>
           <div class="min-w-0">
-            <div id="navTargetLabel" class="font-heading font-black text-xs text-[#e9d8a6] truncate">To J14 · The Waterfall</div>
-            <div id="navEtaLabel" class="font-mono text-[11px] text-[#a7f3d0]">0.85 km · ~10 min</div>
+            <div id="navTargetLabel" class="font-heading font-extrabold text-[13px] text-[#ecfdf5] truncate">To J14 · The Waterfall</div>
+            <div id="navEtaLabel" class="text-[11px] text-[#9ab8a4]">0.85 km · ~10 min</div>
           </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button id="walkNavRouteBtn" type="button" class="btn-gummy btn-matte-leaf px-3 py-1.5 rounded-xl font-heading font-black text-[11px]">Walk</button>
-          <button id="stopNavBtn" type="button" aria-label="Cancel Navigation" class="btn-gummy w-8 h-8 rounded-xl bg-[#0a140d] text-[#e9d8a6] flex items-center justify-center">
+          <button id="walkNavRouteBtn" type="button" class="kq-btn kq-btn-leaf kq-btn-sm">Go</button>
+          <button id="stopNavBtn" type="button" aria-label="Cancel directions" class="kq-icon-btn kq-icon-btn-sm">
             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
           </button>
         </div>
       </div>
     </div>
 
-    <!-- RIGHT SIDE FLOATING ZOOM & EXPAND CAPSULE -->
-    <div class="absolute right-3 top-[43%] -translate-y-1/2 z-30 flex flex-col gap-0.5 p-1 rounded-2xl bg-[#132216]/92 shadow-xl pointer-events-auto">
-      <button id="zoomInBtn" type="button" aria-label="Zoom in" class="btn-gummy w-9 h-9 rounded-xl text-[#ecfdf5] flex items-center justify-center">
-        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+    <!-- Map controls: my location + zoom -->
+    <div class="absolute right-3 z-30 flex flex-col gap-2 pointer-events-auto" style="bottom: calc(13.5rem + env(safe-area-inset-bottom, 0px));">
+      <button id="recenterBtn" type="button" aria-label="Show my location" class="kq-map-btn">
+        <span class="material-symbols-outlined text-[20px] text-[#60a5fa]" aria-hidden="true">my_location</span>
       </button>
-      <button id="zoomOutBtn" type="button" aria-label="Zoom out" class="btn-gummy w-9 h-9 rounded-xl text-[#ecfdf5] flex items-center justify-center">
-        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">remove</span>
-      </button>
-      <button id="fitMapBtn" type="button" aria-label="Expand full trail map" class="btn-gummy w-9 h-9 rounded-xl text-[#e9d8a6] flex flex-col items-center justify-center">
-        <span id="fitMapIcon" class="material-symbols-outlined text-[18px]" aria-hidden="true">zoom_out_map</span>
-        <span id="fitMapLabel" class="text-[7px] font-mono font-bold uppercase leading-none">Full</span>
-      </button>
+      <div class="kq-map-btn-stack">
+        <button id="zoomInBtn" type="button" aria-label="Zoom in" class="kq-map-btn">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+        </button>
+        <button id="zoomOutBtn" type="button" aria-label="Zoom out" class="kq-map-btn">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">remove</span>
+        </button>
+        <button id="fitMapBtn" type="button" aria-label="Show the whole forest" class="kq-map-btn">
+          <span id="fitMapIcon" class="material-symbols-outlined text-[18px]" aria-hidden="true">zoom_out_map</span>
+          <span id="fitMapLabel" class="visually-hidden">Full</span>
+        </button>
+      </div>
     </div>
 
-    <!-- UNIFIED BOTTOM MAP ACTION DOCK (Melds cleanly above Bottom Nav) -->
-    <div style="bottom: calc(4.55rem + env(safe-area-inset-bottom, 0px));" class="absolute left-0 right-0 z-30 px-3 flex items-center justify-between gap-2 pointer-events-none max-w-md mx-auto">
-      <button
-        id="routeRecommenderFab"
-        type="button"
-        aria-label="Help me pick a trail"
-        class="fab-recommender-bulb btn-gummy pointer-events-auto touch-target-44 h-11 px-3.5 rounded-2xl flex items-center gap-1.5 font-heading font-black text-xs shadow-xl"
-      >
-        <span class="text-base leading-none" aria-hidden="true">💡</span>
-        <span>Pick Trail</span>
-      </button>
+    <!-- WALK CARD: the one place for walk controls and stats -->
+    <div class="absolute left-0 right-0 z-30 px-3 pointer-events-none" style="bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px));">
+      <div class="walk-card pointer-events-auto max-w-md mx-auto">
+        <div class="flex items-center justify-between gap-2">
+          <p id="walkDockHint" class="text-[12px] font-bold text-[#9ab8a4] truncate">Finding you…</p>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="captureMomentFab" type="button" hidden class="kq-btn kq-btn-ghost kq-btn-sm">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">photo_camera</span>
+              <span id="captureMomentLabel">Photo</span>
+            </button>
+            <button id="routeRecommenderFab" type="button" class="kq-btn kq-btn-ghost kq-btn-sm" aria-label="Help me pick a trail">
+              <span class="material-symbols-outlined text-[16px] text-[#f59e0b]" aria-hidden="true">lightbulb</span>
+              <span>Pick a trail</span>
+            </button>
+          </div>
+        </div>
 
-      <button id="captureMomentFab" type="button" hidden class="btn-gummy btn-share-focal pointer-events-auto touch-target-44 h-11 px-3.5 rounded-2xl font-heading font-black text-xs flex items-center gap-1.5 shadow-xl">
-        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">photo_camera</span>
-        <span id="captureMomentLabel">Snap</span>
-      </button>
+        <div id="walkStatsGrid" hidden class="walk-stats" aria-live="polite">
+          <div><b id="walkTimeText">0:00</b><span>Time</span></div>
+          <div><b id="kmCountText">0.00</b><span>km</span></div>
+          <div><b id="stepCountText">0</b><span>Steps</span></div>
+          <div><b id="paceText">--</b><span>min/km</span></div>
+          <div><b id="hrBpmText" class="text-[#fca5a5]">--</b><span>bpm*</span></div>
+        </div>
 
-      <button id="finishTrailBtn" type="button" class="btn-gummy btn-matte-amber pointer-events-auto touch-target-44 h-11 px-4 rounded-2xl font-heading font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-xl ml-auto">
-        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">flag</span>
-        <span>End Walk</span>
-      </button>
+        <div class="flex items-center gap-2">
+          <button id="walkPrimaryBtn" type="button" class="kq-btn kq-btn-leaf flex-1 h-12">
+            <span id="walkPrimaryIcon" class="material-symbols-outlined text-[20px]" aria-hidden="true">play_arrow</span>
+            <span id="walkPrimaryLabel">Start walk</span>
+          </button>
+          <button id="finishTrailBtn" type="button" hidden class="kq-btn kq-btn-amber h-12 px-5">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">flag</span>
+            <span>Finish</span>
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -550,7 +543,7 @@
         </div>
         <div>
           <div id="finish-hr-val" class="font-mono text-[11px] font-bold text-[#fca5a5]">-- bpm</div>
-          <div class="text-[9px] text-[#9ab8a4]">Est. HR</div>
+          <div class="text-[9px] text-[#9ab8a4]">bpm (est.)</div>
         </div>
         <div>
           <div id="finish-jct-val" class="font-mono text-[11px] font-bold text-[#2d9d5c]">1 / 7</div>
@@ -754,6 +747,39 @@
     </div>
   </dialog>
 
+  <!-- FIRST-VISIT GUIDE (#guide-modal) -->
+  <dialog id="guide-modal" closedby="any" aria-labelledby="guideTitle" class="kq-native-dialog">
+    <div class="bg-[#132216] rounded-3xl p-5 space-y-3">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="guideTitle" class="kq-sheet-title leading-tight">How Karura Quest works</h2>
+          <p class="text-[13px] text-[#9ab8a4] mt-1">Four things, then you're set.</p>
+        </div>
+        <button id="closeGuideBtn" type="button" aria-label="Close guide" class="kq-icon-btn kq-icon-btn-sm shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="guide-step">
+        <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
+        <div><b>It knows when you're here</b><p>At home you're in <em>Preview</em>: plan routes and check fees. Inside Karura the chip turns green and your dot follows your GPS.</p></div>
+      </div>
+      <div class="guide-step">
+        <span class="material-symbols-outlined" aria-hidden="true">play_circle</span>
+        <div><b>Start walk to track it</b><p>Time, distance, steps, pace and an estimated heart rate count only while your walk is running. Pause any time.</p></div>
+      </div>
+      <div class="guide-step">
+        <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+        <div><b>Stamps are earned on foot</b><p>Walk up to a landmark and its passport stamp unlocks by itself. No tapping your way there.</p></div>
+      </div>
+      <div class="guide-step">
+        <span class="material-symbols-outlined" aria-hidden="true">groups</span>
+        <div><b>Walk together</b><p>Share a 4-letter code in Party. Everyone sees each other on the map with their distance and steps.</p></div>
+      </div>
+      <p class="text-[11.5px] text-[#9ab8a4] px-1">Heart rate is estimated from your walking pace, not measured. Keep your ICE number saved for emergencies (red button, top right).</p>
+      <button id="guideDoneBtn" type="button" class="kq-btn kq-btn-leaf w-full h-12">Got it</button>
+    </div>
+  </dialog>
+
   <!-- =========================================================================
        SCREEN 4: TRAIL JOURNAL & CHECK-IN VIEW (#view-journal)
        Breathable vertical flex column (gap-4, p-6) & warm explorer copywriting
@@ -762,26 +788,23 @@
     <div class="flex flex-col gap-4 p-6 w-full max-w-lg mx-auto">
 
       <!-- Breathable Header -->
-      <header class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-10 h-10 rounded-2xl bg-[#132216] flex items-center justify-center text-xl shadow-[0_10px_24px_rgba(0,0,0,0.45)]" aria-hidden="true">📓</div>
-          <div class="min-w-0">
-            <h1 class="font-heading text-2xl text-[#ecfdf5] font-black leading-none">Trail Log</h1>
-            <p class="font-heading text-xs text-[#a7f3d0] font-bold truncate mt-1" id="journal-player-name">Explorer</p>
-          </div>
+      <header class="flex items-end justify-between gap-3 pt-2">
+        <div class="min-w-0">
+          <h1 class="font-heading text-[26px] text-[#ecfdf5] font-black leading-none">Trail log</h1>
+          <p class="text-[13px] text-[#9ab8a4] font-semibold truncate mt-1.5">What walkers are seeing today · <span id="journal-player-name" class="text-[#e9d8a6]">Explorer</span></p>
         </div>
-        <button id="openRangerViewBtn" type="button" class="btn-gummy touch-target-44 bg-[#132216] px-3.5 py-2 rounded-2xl font-heading text-xs text-[#e9d8a6] font-extrabold flex items-center gap-1.5 shadow-[0_10px_24px_rgba(0,0,0,0.4)]">
-          <span class="material-symbols-outlined text-[16px] text-[#f59e0b]" aria-hidden="true">shield</span>
-          <span>Ranger Desk</span>
+        <button id="openRangerViewBtn" type="button" class="kq-btn kq-btn-ghost kq-btn-sm shrink-0">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">shield</span>
+          <span>Rangers</span>
         </button>
       </header>
 
       <!-- Daily Check-In Card -->
-      <div class="rounded-2xl bg-[#132216] p-5 shadow-[0_14px_34px_rgba(0,0,0,0.45)] flex items-center justify-between gap-3">
+      <div class="rounded-2xl bg-[#132216] p-4 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
-          <span id="checkin-icon" class="text-2xl shrink-0" aria-hidden="true">🌲</span>
+          <span id="checkin-icon" class="w-10 h-10 rounded-xl bg-[#0a140d] flex items-center justify-center text-xl shrink-0" aria-hidden="true">🌲</span>
           <div class="min-w-0">
-            <h2 class="font-heading text-base text-[#ecfdf5] font-black leading-tight">Sign the Trail Book</h2>
+            <h2 class="font-heading text-[15px] text-[#ecfdf5] font-black leading-tight">Sign today's trail book</h2>
             <p class="text-xs text-[#9ab8a4] font-semibold mt-0.5">
               <strong id="visitor-count" class="text-[#a7f3d0] font-mono">0</strong> explorers out today · <span id="checkin-badge" class="text-[#f59e0b] font-mono font-bold">+50 XP</span>
             </p>
@@ -794,10 +817,10 @@
       </div>
 
       <!-- "Leave a note for others" Composer Card with Wildlife Animal Sighting Pins -->
-      <div class="rounded-2xl bg-[#132216] p-5 shadow-[0_14px_34px_rgba(0,0,0,0.45)] flex flex-col gap-3.5">
+      <div class="rounded-2xl bg-[#132216] p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <label for="note-input" class="font-heading text-base font-black text-[#ecfdf5]">
-            Leave a note for others
+          <label for="note-input" class="font-heading text-[15px] font-black text-[#ecfdf5]">
+            Tell the next walker
           </label>
           <select id="junction-select" aria-label="Trail Junction" class="bg-[#0a140d] text-[#e9d8a6] font-heading text-xs font-bold rounded-2xl px-3 py-2 border-0 shadow-inner focus:ring-2 focus:ring-[#2d9d5c]">
             <option value="gate-a-limuru">Gate A · Limuru Rd (J1)</option>
@@ -835,16 +858,25 @@
           </button>
         </div>
 
-        <div class="bg-[#0a140d] rounded-2xl p-3.5 shadow-inner flex flex-col gap-1.5">
-          <textarea id="note-input" rows="3" maxlength="240" class="w-full bg-transparent border-0 resize-none font-body text-[15px] text-[#ecfdf5] placeholder:text-[#9ab8a4]/50 focus:outline-none focus:ring-0 p-0" placeholder="Spotted monkeys by the fig trees, or muddy steps ahead..."></textarea>
+        <div class="flex items-center gap-1.5 overflow-x-auto -mx-1 px-1" role="group" aria-label="Quick trail conditions">
+          <button type="button" class="note-chip" data-note-phrase="Muddy path">Muddy</button>
+          <button type="button" class="note-chip" data-note-phrase="Trail is clear">Clear</button>
+          <button type="button" class="note-chip" data-note-phrase="Fallen tree blocking the path">Fallen tree</button>
+          <button type="button" class="note-chip" data-note-phrase="Busy with walkers">Busy</button>
+          <button type="button" class="note-chip" data-note-phrase="Quiet and peaceful">Quiet</button>
+          <button type="button" class="note-chip" data-note-phrase="Water point working">Water OK</button>
+        </div>
+
+        <div class="bg-[#0a140d] rounded-2xl p-3.5 flex flex-col gap-1.5">
+          <textarea id="note-input" rows="3" maxlength="240" class="w-full bg-transparent border-0 resize-none font-body text-[15px] text-[#ecfdf5] placeholder:text-[#9ab8a4]/50 focus:outline-none focus:ring-0 p-0" placeholder="Colobus monkeys by the fig trees, muddy steps after the bridge…"></textarea>
           <div class="flex justify-end">
             <span id="char-count" class="font-mono text-[10px] text-[#9ab8a4]">0/240</span>
           </div>
         </div>
 
         <button id="publish-note-btn" type="button" class="btn-gummy btn-matte-amber touch-target-44 w-full font-heading text-sm font-black py-3 px-4 rounded-2xl flex items-center justify-center gap-2">
-          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">edit_location_alt</span>
-          <span>Leave a note for others</span>
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">send</span>
+          <span>Post note</span>
         </button>
         <p id="journal-status-msg" class="font-heading text-xs font-bold text-center" hidden></p>
       </div>
@@ -852,7 +884,7 @@
       <!-- Trail Whispers Feed (Humanized Copywriting) -->
       <div class="flex flex-col gap-3 pt-1">
         <div class="flex items-center justify-between px-1">
-          <h3 class="font-heading text-base font-black text-[#ecfdf5]">Trail Whispers</h3>
+          <h3 class="font-heading text-base font-black text-[#ecfdf5]">On the trail today</h3>
           <div class="flex items-center gap-1.5 bg-[#132216] px-3 py-1 rounded-full text-[#a7f3d0] shadow-md">
             <span id="feed-sync-icon" class="material-symbols-outlined text-[14px] text-[#2d9d5c]" aria-hidden="true">backpack</span>
             <span id="feed-sync-badge" class="font-heading font-bold text-[11px]">Saved to pack</span>

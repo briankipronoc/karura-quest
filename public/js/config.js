@@ -41,7 +41,9 @@ export const ROUTE_COLORS = {
  *    - `north > south` (e.g. -1.229 is greater than -1.253 because Karura is south of the Equator).
  *    - `east > west`   (e.g. 36.847 is greater than 36.813).
  */
-export const GPS_BBOX = { north: -1.229, south: -1.253, west: 36.813, east: 36.847 };
+// Fitted to the 13 surveyed junction coordinates in karura-markers.json (least squares),
+// so Sigiria Gate (36.8091) on the west edge is inside the box. Re-check on site.
+export const GPS_BBOX = { north: -1.2303, south: -1.2528, west: 36.8093, east: 36.852 };
 
 export const NET = { POS_MIN_MS: 120, RPC_TIMEOUT_MS: 5000, MAX_PEERS: 8 };
 export const PEER_COLORS = ["#a78bfa", "#f472b6", "#fb923c", "#2dd4bf", "#e879f9", "#a3e635", "#fb7185", "#60a5fa"];

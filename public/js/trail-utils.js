@@ -1,23 +1,15 @@
 /**
- * trail-utils.js — Pure, DOM-free utility functions for Karura Quest.
+ * trail-utils.js — pure, DOM-free helpers shared by the app and the unit tests.
  *
- * Extracted so they can be imported both from app.js (browser) and from
- * Node.js unit-test files without triggering DOM/localStorage errors.
- *
- * Functions:
- *   extractWildlifeEmoji(text)   – classify free-text trail note → emoji
- *   recommendKaruraRoute(opts)   – 3-question trail recommender (pure)
- *   getLocalIcePhone(store)      – read ICE phone from storage adapter
- *   setLocalIcePhone(raw, store) – write ICE phone to storage adapter
+ *   extractWildlifeEmoji(text)      free-text note -> wildlife pin emoji
+ *   recommendKaruraRoute(answers)   3-question trail recommender
+ *   getLocalIcePhone / setLocalIcePhone   emergency contact, localStorage only
+ *   isNearKarura(lat, lng, markers) are we physically in/near the forest?
+ *   formatDuration / formatPace     stopwatch + pace text
+ *   estimateBpm(cadence)            rough heart-rate estimate from walking cadence
  */
 
-/** @typedef {"🐒"|"🦌"|"🦅"|null} WildlifeEmoji */
-
-/**
- * Detects a wildlife emoji from free-text trail note content.
- * @param {string} text
- * @returns {WildlifeEmoji}
- */
+/** Wildlife emoji for a trail note, or null. */
 export function extractWildlifeEmoji(text = "") {
   const raw = String(text || "");
   if (raw.includes("🐒") || /\b(monkey|monkeys|colobus|sykes|baboon)\b/i.test(raw)) return "🐒";
@@ -27,127 +19,161 @@ export function extractWildlifeEmoji(text = "") {
 }
 
 /**
- * Computes the best Karura trail based on 3 cozy recommender answers.
- * @param {{ who?: string, vibe?: string, time?: string }} opts
- *   who  ∈ { "kids", "dogs", "solo" }
- *   vibe ∈ { "sweat", "chill", "scenic" }
- *   time ∈ { "1hr", "2hr" }
- * @returns {{ routeId: string, focusPoiId: string|null, name: string, badge: string|null, reason: string }}
+ * Best Karura trail for 3 answers:
+ *   who  in { "kids", "dogs", "solo" }
+ *   vibe in { "sweat", "chill", "scenic" }
+ *   time in { "1hr", "2hr" }
  */
 export function recommendKaruraRoute({ who = "solo", vibe = "scenic", time = "1hr" } = {}) {
   if (who === "kids" && vibe === "chill") {
     return {
+      routeId: "benches",
+      focusPoiId: "lily-lake-promenade",
+      name: "Lily Lake Promenade & Benches",
+      badge: "Step-Free · ~2.5 km",
+      reason: "Flat, shady lakeside loop with four benches and easy access to Monkey Corner.",
+    };
+  }
+  if (who === "kids" && time === "2hr") {
+    return {
       routeId: "route-5km-yellow",
-      focusPoiId: "kfeet-playground-maze",
+      focusPoiId: "kfeet-playground",
       name: "5km Waterfall & KFEET Loop",
-      badge: "kfeet-master",
+      badge: "5 km · ~1.5–2 hrs",
       reason: "Family favorite passing Lily Lake, the 50ft Waterfall, and the KFEET hedge maze.",
     };
   }
-  if (who === "kids" && vibe === "scenic") {
+  if (vibe === "chill" && time === "1hr") {
     return {
       routeId: "route-5km-yellow",
       focusPoiId: "lily-lake-promenade",
       name: "Lily Lake & 5km Waterfall",
-      badge: null,
-      reason: "Calm shaded path along the Lily Lake promenade ideal for small explorers.",
+      badge: "5 km · ~1 hr",
+      reason: "Relaxed shaded murram trail with plenty of benches and river views.",
     };
   }
-  if (who === "kids" && vibe === "sweat") {
-    return {
-      routeId: "route-10km-blue",
-      focusPoiId: "water-stop-sprint-strip",
-      name: "10km Sprint & Water Stop",
-      badge: "speed-demon",
-      reason: "Energetic kids' running loop with a sprint strip and cool water stop mid-way.",
-    };
-  }
-  if (who === "dogs") {
-    return {
-      routeId: time === "2hr" ? "route-15km-green" : "route-10km-blue",
-      focusPoiId: "monkey-corner",
-      name: time === "2hr" ? "10km Caves & River Trail" : "5km Waterfall & Panya Loop",
-      badge: null,
-      reason:
-        "Shaded murram trails with river crossings and plenty of sniff stops — dogs love the Monkey Corner junction.",
-    };
-  }
-  // solo / couple
-  if (vibe === "sweat") {
+  if (vibe === "sweat" && time === "2hr") {
     return {
       routeId: "route-15km-green",
-      focusPoiId: "sigiria-gate",
-      name: "15km Full Forest Circuit",
-      badge: "trail-blazer",
+      focusPoiId: "junction-12-hill",
+      name: "15km Perimeter Endurance Loop",
+      badge: "15 km · ~2.5 hrs",
       reason: "Full forest circuit tackling Junction 12 hill climbs, Sigiria ridge, and Ruaka valley.",
     };
   }
   if (vibe === "sweat" && time === "1hr") {
     return {
       routeId: "route-10km-blue",
-      focusPoiId: "mau-mau-caves",
-      name: "10km Caves Run",
-      badge: null,
+      focusPoiId: "runner-water-sprint",
+      name: "10km Caves & Sprint Strip",
+      badge: "10 km · ~1 hr brisk",
       reason: "Fast-paced murram track connecting the Sprint Strip, Junction 12 climb, and Caves.",
     };
   }
-  if (vibe === "scenic" && time === "2hr") {
-    if (who === "solo") {
-      return {
-        routeId: "panya-secret-waterfall",
-        focusPoiId: "secret-second-waterfall",
-        name: "Secret 2nd Waterfall Panya",
-        badge: "secret-waterfall-finder",
-        reason: "Hidden upper cascade accessible only via the River Gorge Panya footpath.",
-      };
-    }
+  if (who === "dogs" && vibe === "scenic") {
     return {
-      routeId: "route-15km-green",
-      focusPoiId: "waterfall-bench-deck",
-      name: "10km Caves & Secret Waterfall",
-      badge: "explorer-supreme",
-      reason: "Unhurried 15 km loop catching both waterfalls, the bamboo bend, and the Ruaka viewpoint.",
+      routeId: "route-10km-blue",
+      focusPoiId: "mau-mau-caves",
+      name: time === "2hr" ? "10km Caves & River Trail" : "5km Waterfall & Panya Loop",
+      badge: time === "2hr" ? "10 km · ~2 hrs" : "5 km · ~1 hr",
+      reason: "Wide leafy trails with shaded water stops and quiet forest corridors.",
     };
   }
-  // default: solo scenic 1hr
+  if (who === "solo" && vibe === "scenic") {
+    return time === "2hr"
+      ? {
+          routeId: "route-10km-blue",
+          focusPoiId: "secret-second-waterfall",
+          name: "10km Caves & Secret Waterfall",
+          badge: "10 km · ~2 hrs",
+          reason: "Follow the caves track and slip onto the River Gorge Panya to find the Secret 2nd Falls.",
+        }
+      : {
+          routeId: "panya",
+          focusPoiId: "secret-second-waterfall",
+          name: "Secret 2nd Waterfall Panya",
+          badge: "Hidden Shortcuts · ~1 hr",
+          reason: "Take the quiet Bamboo Culvert & River Gorge Panya past both waterfalls.",
+        };
+  }
   return {
     routeId: "route-5km-yellow",
     focusPoiId: "waterfall-bench-deck",
     name: "5km Waterfall Loop",
-    badge: "waterfall-watcher",
-    reason: "Classic first-visit loop — Lily Lake, the 50ft waterfall, and a bench with a view.",
+    badge: "5 km · ~1 hr",
+    reason: "Karura's classic scenic trail past Lily Lake, Monkey Corner, and the 50ft Falls.",
   };
 }
 
-const ICE_STORAGE_KEY = "kq:ice_phone";
+export const ICE_STORAGE_KEY = "kq:ice_phone";
 
-/**
- * Read the emergency ICE phone number from a storage adapter.
- * @param {{ getItem: (k:string)=>string|null }} [store] defaults to globalThis.localStorage
- * @returns {string}
- */
+/** Emergency contact. Lives in localStorage only and is never sent to the server. */
 export function getLocalIcePhone(store = globalThis.localStorage) {
   try {
-    return (store?.getItem(ICE_STORAGE_KEY) ?? "").trim();
+    return (store?.getItem(ICE_STORAGE_KEY) || "").trim();
   } catch {
     return "";
   }
 }
 
-/**
- * Write the emergency ICE phone number to a storage adapter (localStorage only).
- * Returns the sanitised string that was stored (digits + + only).
- * @param {string} raw
- * @param {{ setItem: (k:string, v:string)=>void, getItem: (k:string)=>string|null }} [store]
- * @returns {string}
- */
-export function setLocalIcePhone(raw = "", store = globalThis.localStorage) {
-  const sanitised = String(raw || "").replace(/[^\d+\s\-()]/g, "").trim();
+export function setLocalIcePhone(raw, store = globalThis.localStorage) {
+  const clean = String(raw || "")
+    .replace(/[^\d+\s()-]/g, "")
+    .trim()
+    .slice(0, 24);
   try {
-    if (store) store.setItem(ICE_STORAGE_KEY, sanitised);
+    if (clean) store?.setItem(ICE_STORAGE_KEY, clean);
+    else store?.removeItem(ICE_STORAGE_KEY);
   } catch {
-    /* quota / private-mode — silent */
+    /* private mode / quota: ignore */
   }
-  return sanitised;
+  return clean;
 }
 
+const M_PER_DEG_LAT = 110_574;
+const M_PER_DEG_LNG = 111_320 * Math.cos((1.24 * Math.PI) / 180);
+
+/** Straight-line metres between two lat/lng points (fine at forest scale). */
+export function approxMeters(aLat, aLng, bLat, bLng) {
+  return Math.hypot((aLat - bLat) * M_PER_DEG_LAT, (aLng - bLng) * M_PER_DEG_LNG);
+}
+
+/**
+ * True when a GPS fix is within `maxMeters` of any known junction. Used to tell
+ * "standing in Karura" from "browsing from home". The default of 900 m covers the
+ * whole forest edge (Sigiria Gate to Gate C) without counting nearby estates.
+ */
+export function isNearKarura(lat, lng, markers = [], maxMeters = 900) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  for (const m of markers) {
+    const p = m?.position;
+    if (!p || !Number.isFinite(p.gpsLat) || !Number.isFinite(p.gpsLng)) continue;
+    if (approxMeters(lat, lng, p.gpsLat, p.gpsLng) <= maxMeters) return true;
+  }
+  return false;
+}
+
+/** 83000 -> "1:23", 3725000 -> "1:02:05". */
+export function formatDuration(ms) {
+  const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const ss = String(s).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+/** Seconds per km -> `12'30"`, or "--" when unknown. */
+export function formatPace(secPerKm) {
+  if (!Number.isFinite(secPerKm) || secPerKm <= 0 || secPerKm > 3600) return "--";
+  const m = Math.floor(secPerKm / 60);
+  const s = Math.round(secPerKm % 60);
+  return s === 60 ? `${m + 1}'00"` : `${m}'${String(s).padStart(2, "0")}"`;
+}
+
+/** Rough BPM from steps per minute. An estimate, not a medical reading. */
+export function estimateBpm(stepsPerMin) {
+  if (!Number.isFinite(stepsPerMin)) return null;
+  if (stepsPerMin < 5) return 76;
+  return Math.min(162, Math.round(76 + stepsPerMin * 0.48));
+}

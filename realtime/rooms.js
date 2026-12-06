@@ -35,7 +35,33 @@ function cleanPosPrecise(p) {
   const { x, y, mode } = p;
   if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return null;
   if (x < 0 || y < 0 || x >= GRID_W || y >= GRID_H) return null;
-  return { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, mode: MODES.has(mode) ? mode : "hiker" };
+  const out = { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, mode: MODES.has(mode) ? mode : "hiker" };
+  const stats = cleanStats(p.stats);
+  if (stats) out.stats = stats;
+  return out;
+}
+
+/**
+ * Optional live walk stats a member shares with their party. Every field is a bounded
+ * number so a bad client cannot push junk to everyone else.
+ */
+function cleanStats(s) {
+  if (!s || typeof s !== "object") return null;
+  const num = (v, max, dp = 0) => {
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return null;
+    const f = 10 ** dp;
+    return Math.round(Math.min(v, max) * f) / f;
+  };
+  const km = num(s.km, 200, 2);
+  const steps = num(s.steps, 500000);
+  const bpm = num(s.bpm, 220);
+  if (km === null && steps === null && bpm === null) return null;
+  return {
+    km: km ?? 0,
+    steps: steps ?? 0,
+    ...(bpm ? { bpm } : {}),
+    walking: s.walking === true,
+  };
 }
 
 /** Letters, numbers, space, apostrophe, hyphen only. Falls back to "Explorer". */
@@ -74,6 +100,7 @@ const publicOf = (m) => ({
   mode: m.mode,
   ...(m.avatarColor ? { avatarColor: m.avatarColor } : {}),
   ...(m.clientId ? { clientId: m.clientId } : {}),
+  ...(m.stats ? { stats: m.stats } : {}),
 });
 
 /**
@@ -175,8 +202,9 @@ class Rooms {
     const m = code && this.rooms.get(code)?.get(id);
     if (!m) return null;
     m.x = pos.x; m.y = pos.y; m.mode = pos.mode;
+    if (pos.stats) m.stats = pos.stats;
     return code;
   }
 }
 
-module.exports = { Rooms, TokenBucket, cleanPos, cleanPosPrecise, cleanName, normalizeCode, randomCode, publicOf, GRID_W, GRID_H };
+module.exports = { Rooms, TokenBucket, cleanPos, cleanPosPrecise, cleanStats, cleanName, normalizeCode, randomCode, publicOf, GRID_W, GRID_H };

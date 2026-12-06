@@ -99,3 +99,27 @@ test("evicts stale ghost socket when same clientId reconnects in forest dead zon
 });
 
 
+
+test("rooms: party stats are validated, bounded and shared with peers", () => {
+  const { Rooms, cleanPosPrecise, cleanStats } = require("../realtime/rooms");
+
+  assert.equal(cleanStats(null), null);
+  assert.equal(cleanStats({ km: "9", steps: -1 }), null, "junk is rejected");
+  assert.deepEqual(cleanStats({ km: 1.2345, steps: 1500.7, bpm: 300, walking: true }), {
+    km: 1.23,
+    steps: 1501,
+    bpm: 220,
+    walking: true,
+  });
+
+  const pos = cleanPosPrecise({ x: 4.5, y: 10.25, mode: "hiker", stats: { km: 2, steps: 100, walking: false } });
+  assert.deepEqual(pos.stats, { km: 2, steps: 100, walking: false });
+  assert.equal(cleanPosPrecise({ x: 4.5, y: 10.25 }).stats, undefined);
+
+  const rooms = new Rooms();
+  const { code } = rooms.create({ id: "a", name: "Chebet", x: 4, y: 4 });
+  rooms.join(code, { id: "b", name: "Kamau", x: 5, y: 5 });
+  rooms.move("b", pos);
+  const seenByA = rooms.peers(code, "a").find((p) => p.id === "b");
+  assert.deepEqual(seenByA.stats, { km: 2, steps: 100, walking: false });
+});

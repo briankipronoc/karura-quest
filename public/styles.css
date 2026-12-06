@@ -1,7 +1,6 @@
 /**
- * Karura Quest v1.6 – "Cozy Forest Tactile & Explorer's Passport" Design System (`public/styles.css`)
- * Warm Sand (#e9d8a6) & Leaf Green (#2d9d5c) Explorer's Passport, breathable Trail Log,
- * glowing Recommender Lightbulb FAB, SOS/ICE badge, and accessible native <dialog> overlays.
+ * Karura Quest v1.7 – field-guide design system (`public/styles.css`).
+ * Calm forest surfaces, one accent per action, soft shadows, no glows or chunky button lips.
  */
 :root {
   /* Core Cozy Forest Matte & Crisp Transit Tokens */
@@ -93,7 +92,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   background-color: var(--kq-surface-tile) !important;
   color: var(--kq-text) !important;
   border: 2px solid var(--kq-leaf) !important;
-  box-shadow: 0 0 22px rgba(45, 157, 92, 0.42), inset 0 1px 0 rgba(167, 243, 208, 0.18);
+  box-shadow: none;
   opacity: 1;
 }
 
@@ -142,10 +141,8 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 }
 
 .fab-recommender-bulb {
-  background: linear-gradient(145deg, #fbbf24, #f59e0b);
-  color: #0a140d;
-  border-bottom: 4px solid var(--kq-amber-lip);
-  animation: kq-bulb-glow 2.6s ease-in-out infinite;
+  background: var(--kq-amber);
+  color: #1a1204;
 }
 
 .touch-target-44 {
@@ -249,7 +246,6 @@ dialog.kq-native-dialog::backdrop {
   background-color: var(--kq-surface-tile);
   color: var(--kq-text);
   border-color: var(--kq-leaf);
-  box-shadow: 0 0 16px rgba(45, 157, 92, 0.35);
 }
 
 .rec-option-label:has(:focus-visible) {
@@ -405,6 +401,7 @@ dialog.kq-native-dialog::backdrop {
 }
 
 input.code-tile {
+  /* calm, flat code boxes */
   width: 3.5rem !important;
   height: 3.75rem !important;
   min-width: 3.5rem !important;
@@ -420,16 +417,15 @@ input.code-tile {
   color: var(--kq-sand);
   background-color: var(--kq-surface);
   border: none !important;
-  border-bottom: 4px solid rgba(233, 216, 166, 0.35) !important;
-  border-radius: 1rem;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+  border: 1.5px solid rgba(233, 216, 166, 0.18) !important;
+  border-radius: 0.9rem;
+  box-shadow: none;
   transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
 input.code-tile:focus {
   background-color: var(--kq-surface-tile);
-  border-bottom-color: var(--kq-amber) !important;
-  transform: translateY(-2px);
+  border-color: var(--kq-amber) !important;
   outline: 2px solid var(--kq-amber);
   outline-offset: 1px;
 }
@@ -448,42 +444,33 @@ input.code-tile:focus {
   user-select: none;
 }
 
-.btn-gummy:hover:not(:disabled) {
-  transform: translateY(-1px);
-}
-
 .btn-gummy:active:not(:disabled) {
-  transform: translateY(3px) scale(0.97);
+  transform: scale(0.97);
 }
 
 .btn-matte-leaf {
   background-color: var(--kq-leaf);
-  color: #06140b;
-  border-bottom: 4px solid var(--kq-leaf-lip);
+  color: #04110a;
 }
 
 .btn-matte-amber {
   background-color: var(--kq-amber);
-  color: #0a140d;
-  border-bottom: 4px solid var(--kq-amber-lip);
+  color: #1a1204;
 }
 
 .btn-matte-sand {
   background-color: var(--kq-sand);
-  color: #0a140d;
-  border-bottom: 4px solid var(--kq-sand-lip);
+  color: #1a1606;
 }
 
 .btn-matte-tile {
-  background-color: var(--kq-surface);
+  background-color: var(--kq-surface-tile);
   color: var(--kq-text);
-  border-bottom: 3px solid #050a07;
 }
 
 .btn-matte-sos {
-  background-color: #2e1214;
+  background-color: #3a1517;
   color: #fecaca;
-  border-bottom: 3px solid var(--kq-danger-lip);
 }
 
 @keyframes kq-share-pulse {
@@ -499,9 +486,7 @@ input.code-tile:focus {
 
 .btn-share-focal {
   background-color: var(--kq-amber);
-  color: #0a140d;
-  border-bottom: 5px solid var(--kq-amber-lip);
-  animation: kq-share-pulse 2.4s ease-in-out infinite;
+  color: #1a1204;
 }
 
 @keyframes kq-dot-pulse {
@@ -529,4 +514,266 @@ input.code-tile:focus {
 
 .tap-pulse {
   animation: kq-tap-ripple 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+
+/* ============================================================================
+   v1.7 FIELD-GUIDE COMPONENTS
+   ============================================================================ */
+:root {
+  --kq-line: rgba(233, 216, 166, 0.09);
+  --kq-glass: rgba(16, 29, 19, 0.9);
+  --kq-shadow-float: 0 6px 20px rgba(0, 0, 0, 0.38);
+}
+
+/* Inputs never get the browser's blue ring */
+input, select, textarea { accent-color: var(--kq-leaf); }
+
+/* Top bar chip: presence + name */
+.kq-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  background: var(--kq-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--kq-shadow-float);
+  border: 1px solid var(--kq-line);
+  text-align: left;
+}
+
+.presence-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.75rem;
+  padding: 0 0.6rem;
+  border-radius: 9999px;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 11px;
+  white-space: nowrap;
+  background: rgba(154, 184, 164, 0.14);
+  color: var(--kq-text-muted);
+}
+.presence-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background: currentColor;
+}
+.presence-chip[data-state="inside"] { background: rgba(45, 157, 92, 0.2); color: #6ee7a8; }
+.presence-chip[data-state="inside"] .presence-dot { animation: kq-live 2s ease-in-out infinite; }
+.presence-chip[data-state="outside"] { background: rgba(233, 216, 166, 0.14); color: var(--kq-sand); }
+.presence-chip[data-state="denied"] { background: rgba(239, 68, 68, 0.14); color: #fca5a5; }
+@keyframes kq-live {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* Round icon buttons and the grouped tool capsule */
+.kq-icon-btn {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--kq-sand);
+  background: transparent;
+  border: 0;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.kq-icon-btn:active { transform: scale(0.94); }
+.kq-icon-btn:hover { background: rgba(233, 216, 166, 0.08); }
+.kq-icon-btn-sm { width: 2rem; height: 2rem; background: rgba(0, 0, 0, 0.25); }
+.kq-icon-btn-sos {
+  background: #3a1517;
+  color: #fca5a5;
+  box-shadow: var(--kq-shadow-float);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+.kq-tool-group {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: var(--kq-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--kq-shadow-float);
+  border: 1px solid var(--kq-line);
+}
+
+/* Trail filter chips */
+.route-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2rem;
+  padding: 0 0.8rem;
+  border-radius: 9999px;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--kq-text);
+  background: var(--kq-glass);
+  border: 1px solid var(--kq-line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.route-chip i {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.22rem;
+  border-radius: 9999px;
+}
+.route-chip i.route-chip-dashed {
+  background: repeating-linear-gradient(90deg, var(--kq-sand) 0 3px, transparent 3px 6px);
+}
+.route-chip-active {
+  background: var(--kq-text);
+  color: #0a140d;
+  border-color: transparent;
+}
+
+/* Banners under the top bar */
+.kq-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: 0.6rem 0.65rem 0.6rem 0.85rem;
+  border-radius: 1.1rem;
+  background: var(--kq-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--kq-line);
+  box-shadow: var(--kq-shadow-float);
+}
+.kq-banner-amber { background: #f5b13b; color: #1a1204; border-color: transparent; }
+
+/* Map controls (right side) */
+.kq-map-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.9rem;
+  background: var(--kq-glass);
+  color: var(--kq-text);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--kq-shadow-float);
+}
+.kq-map-btn:active { transform: scale(0.95); }
+.kq-map-btn-stack {
+  display: flex;
+  flex-direction: column;
+  border-radius: 0.9rem;
+  overflow: hidden;
+  box-shadow: var(--kq-shadow-float);
+}
+.kq-map-btn-stack .kq-map-btn { box-shadow: none; border-radius: 0; }
+.kq-map-btn-stack .kq-map-btn + .kq-map-btn { border-top: 1px solid var(--kq-line); }
+
+/* Buttons */
+.kq-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.9rem;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 14px;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+.kq-btn:active { transform: scale(0.97); }
+.kq-btn:disabled { opacity: 0.5; }
+.kq-btn-sm { min-height: 2.1rem; padding: 0 0.75rem; font-size: 12px; border-radius: 0.75rem; }
+.kq-btn-leaf { background: var(--kq-leaf); color: #04110a; }
+.kq-btn-amber { background: var(--kq-amber); color: #1a1204; }
+.kq-btn-dark { background: rgba(10, 20, 13, 0.85); color: var(--kq-sand); }
+.kq-btn-ghost { background: rgba(233, 216, 166, 0.08); color: var(--kq-text); }
+
+/* The walk card at the bottom of the map */
+.walk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.8rem 0.8rem 0.8rem;
+  border-radius: 1.4rem;
+  background: rgba(14, 26, 17, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--kq-line);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+}
+.walk-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.55rem 0.25rem;
+  border-radius: 1rem;
+  background: rgba(0, 0, 0, 0.22);
+}
+.walk-stats > div { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.walk-stats b {
+  font-family: var(--font-heading);
+  font-weight: 900;
+  font-size: 17px;
+  line-height: 1.15;
+  color: var(--kq-text);
+  font-variant-numeric: tabular-nums;
+}
+.walk-stats span { font-size: 10px; font-weight: 700; color: var(--kq-text-muted); }
+
+/* Bottom navigation: quieter */
+#bottom-nav { border-top: 1px solid var(--kq-line); box-shadow: none !important; }
+
+/* Guide dialog steps */
+.guide-step {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+  padding: 0.75rem 0.85rem;
+  border-radius: 1rem;
+  background: rgba(0, 0, 0, 0.22);
+}
+.guide-step .material-symbols-outlined { color: var(--kq-leaf); margin-top: 0.1rem; }
+.guide-step b { display: block; font-family: var(--font-heading); font-size: 14px; color: var(--kq-text); }
+.guide-step p { margin: 0.1rem 0 0; font-size: 12.5px; line-height: 1.45; color: var(--kq-text-muted); }
+
+/* Quick trail-condition chips in the note form */
+.note-chip {
+  flex-shrink: 0;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--kq-line);
+  background: transparent;
+  color: var(--kq-text);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 12px;
+}
+.note-chip:active { background: rgba(233, 216, 166, 0.1); }
+
+/* Unified sheet header: title left, close right */
+.kq-sheet-title { font-family: var(--font-heading); font-weight: 900; font-size: 20px; color: var(--kq-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .presence-chip[data-state="inside"] .presence-dot { animation: none; }
 }

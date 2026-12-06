@@ -1,5 +1,8 @@
 /**
- * Karura Quest v1.6 – Unified SPA Controller (`public/app.js`)
+ * Karura Quest v1.7 – Unified SPA Controller (`public/app.js`)
+ *   - Knows when you are physically in Karura (Preview vs live); stamps and stats only count on site
+ *   - Start / Pause / Finish walks with time, distance, steps, pace and estimated heart rate
+ *   - Party members share live walk stats
  * Includes:
  *   - Restored, smartly-offset POI map labels + Secret 2nd Waterfall (J15) & all 5 Panya footpaths
  *   - Wildlife Sighting map emoji pins (🐒, 🦌, 🦅) from Trail Log notes
@@ -13,6 +16,17 @@ import { GRID_W, GRID_H, TILE, T, ICONS } from "./js/config.js";
 import { idx, buildGrid } from "./js/world.js";
 import { METERS_PER_TILE, buildNetwork, snapToNetwork, routeBetween, createPath } from "./js/vector-nav.js";
 import { createStepCounter, haversineMeters, metersToSteps } from "./js/steps.js";
+import { createWalkSession } from "./js/walk-session.js";
+import {
+  extractWildlifeEmoji,
+  recommendKaruraRoute,
+  getLocalIcePhone,
+  setLocalIcePhone,
+  isNearKarura,
+  formatDuration,
+  formatPace,
+  estimateBpm,
+} from "./js/trail-utils.js";
 import {
   startCamera,
   stopCamera,
@@ -34,7 +48,7 @@ import {
 // ============================================================================
 // 1. CONSTANTS, KFS FEE TABLE & CENTRALIZED SPA STATE
 // ============================================================================
-const STORAGE_PROGRESS_KEY = "kq:progress:v12";
+const STORAGE_PROGRESS_KEY = "kq:progress:v13";
 const WALK_SPEED_KMH = 5.0;
 const EXIT_GATE_IDS = ["gate-a-limuru", "gate-c-sharks", "sigiria-gate"];
 const GATE_PASS_POI_IDS = new Set([
@@ -88,8 +102,8 @@ const AppState = {
     name: "Explorer",
     tag: "#KR-1001",
     avatarColor: "#22c55e",
-    xp: 100,
-    totalXp: 100,
+    xp: 0,
+    totalXp: 0,
     level: 1,
   },
   gatePass: {
@@ -120,7 +134,10 @@ const AppState = {
   selectedWildlifePin: "",
   selectedPoi: null,
   activeModalBadge: null,
-  visitedPois: new Set(["gate-a-limuru"]),
+  visitedPois: new Set(),
+  presence: "checking", // checking | inside | outside | denied
+  walkSession: createWalkSession(),
+  estimatedBpm: null,
   answeredTrivia: new Set(),
   badgeFilter: "all",
   badges: [
@@ -133,8 +150,8 @@ const AppState = {
       xpLabel: "+100 XP",
       icon: "⛩️",
       category: "trails",
-      progressText: "JCT-01 Visited",
-      unlocked: true,
+      progressText: "Visit J1 on map",
+      unlocked: false,
     },
     {
       id: "lily-lake-walker",
@@ -210,6 +227,39 @@ const AppState = {
     },
   ],
 };
+
+/** `?demo=1` lets anyone try live tracking from home (used for demos and testing). */
+const DEMO_MODE = new URLSearchParams(window.location.search).get("demo") === "1";
+
+/** True when walk stats, stamps and live tracking should count. */
+const isLive = () => DEMO_MODE || AppState.presence === "inside";
+
+const PRESENCE_LABELS = {
+  checking: "Finding you…",
+  inside: "In Karura",
+  outside: "Preview",
+  denied: "Preview · GPS off",
+};
+
+function renderPresenceChip() {
+  const chip = document.getElementById("presenceChip");
+  if (!chip) return;
+  const state = DEMO_MODE ? "inside" : AppState.presence;
+  const label = DEMO_MODE ? "Demo" : PRESENCE_LABELS[state] || "Preview";
+  chip.dataset.state = state;
+  const text = document.getElementById("presenceChipText");
+  if (text) text.textContent = label;
+}
+
+function setPresence(next) {
+  if (AppState.presence === next) return;
+  AppState.presence = next;
+  renderPresenceChip();
+  renderWalkDock();
+  if (next === "inside") showToast("You're in Karura. Tap Start walk when you're ready.");
+  else if (next === "outside") showToast("You're not at Karura yet. Preview mode: plan your route, stamps unlock on the trail.");
+  else if (next === "denied") showToast("Location is off. Preview mode only.");
+}
 
 function loadPersistedProgress() {
   try {
@@ -587,11 +637,21 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
   }
 }
 
-function getWalkedKm() {
+const hasWalkSession = () => AppState.walkSession.state !== "idle";
+
+/** Lifetime distance across every live walk on this phone. */
+function getLifetimeKm() {
   return ((AppState.tilesWalked * METERS_PER_TILE) / 1000).toFixed(1);
 }
 
+/** Distance for the current (or just-finished) walk; lifetime when no walk was started. */
+function getWalkedKm() {
+  if (hasWalkSession()) return (AppState.walkSession.meters / 1000).toFixed(2);
+  return getLifetimeKm();
+}
+
 function getEffectiveSteps() {
+  if (hasWalkSession()) return Math.round(AppState.walkSession.steps);
   const sensorSteps = Math.round(AppState.stepCounter?.steps || 0);
   const walkedMeters = AppState.tilesWalked * METERS_PER_TILE;
   const distSteps = metersToSteps(walkedMeters);
@@ -599,8 +659,9 @@ function getEffectiveSteps() {
 }
 
 function getElapsedWalkMinutes() {
+  if (hasWalkSession()) return Math.max(1, Math.round(AppState.walkSession.elapsedMs() / 60000));
   const diffMin = Math.round((Date.now() - (AppState.walkStartedAt || Date.now())) / 60000);
-  const estWalkMin = Math.round((Number(getWalkedKm()) / WALK_SPEED_KMH) * 60);
+  const estWalkMin = Math.round((Number(getLifetimeKm()) / WALK_SPEED_KMH) * 60);
   return Math.max(1, diffMin, estWalkMin);
 }
 
@@ -941,28 +1002,6 @@ export async function downloadOrShareFinisherCard() {
 // ============================================================================
 // 4. SPA ROUTER, NATIVE DIALOGS (ICE & RECOMMENDER) & SHEETS
 // ============================================================================
-const ICE_STORAGE_KEY = "kq:ice_phone";
-
-export function getLocalIcePhone() {
-  try {
-    return (localStorage.getItem(ICE_STORAGE_KEY) || "").trim();
-  } catch {
-    return "";
-  }
-}
-
-export function setLocalIcePhone(raw) {
-  const clean = String(raw || "")
-    .replace(/[^\d+\s()-]/g, "")
-    .trim()
-    .slice(0, 24);
-  try {
-    if (clean) localStorage.setItem(ICE_STORAGE_KEY, clean);
-    else localStorage.removeItem(ICE_STORAGE_KEY);
-  } catch {}
-  return clean;
-}
-
 export function highlightJournalTabDot(show = true) {
   const dot = document.getElementById("nav-journal-dot");
   if (dot) dot.hidden = !show;
@@ -1011,12 +1050,27 @@ function showMainView(viewName) {
 
   if (viewName === "map") {
     window.dispatchEvent(new Event("resize"));
+    AppState.ensureGps?.();
+    if (AppState.openGuide && !AppState.guideSeen) {
+      AppState.guideSeen = true;
+      setTimeout(() => AppState.openGuide(), 700);
+    }
+  } else if (viewName === "journal") {
+    preselectNearestJunction();
   } else if (viewName === "badges") {
     syncUserBadgesAndProfileDOM();
     renderBadgesGrid();
   } else if (viewName === "ranger") {
     renderRangerHazardList();
   }
+}
+
+/** When you're really in the forest, the note form starts on the junction you're closest to. */
+function preselectNearestJunction() {
+  const select = document.getElementById("junction-select");
+  const near = AppState.getNearestMarker?.();
+  if (!select || !near || !isLive()) return;
+  if (Array.from(select.options).some((opt) => opt.value === near.id)) select.value = near.id;
 }
 
 function setActiveNavTab(activeKey) {
@@ -1236,107 +1290,6 @@ function initSosModal(mapController) {
   });
 }
 
-/**
- * Detects a wildlife emoji from free-text trail note content.
- * Exported at module level for unit-testing; also aliased inside initMapController.
- * @param {string} text
- * @returns {"🐒"|"🦌"|"🦅"|null}
- */
-export function extractWildlifeEmoji(text = "") {
-  const raw = String(text || "");
-  if (raw.includes("🐒") || /\b(monkey|monkeys|colobus|sykes|baboon)\b/i.test(raw)) return "🐒";
-  if (raw.includes("🦌") || /\b(duiker|antelope|deer|bushbuck|dik-?dik)\b/i.test(raw)) return "🦌";
-  if (raw.includes("🦅") || /\b(eagle|hawk|kingfisher|hornbill|bird|owl|sunbird)\b/i.test(raw)) return "🦅";
-  return null;
-}
-
-/**
- * Computes the best Karura trail based on 3 cozy recommender answers:
- *   who  ∈ { "kids", "dogs", "solo" }
- *   vibe ∈ { "sweat", "chill", "scenic" }
- *   time ∈ { "1hr", "2hr" }
- */
-export function recommendKaruraRoute({ who = "solo", vibe = "scenic", time = "1hr" } = {}) {
-  if (who === "kids" && vibe === "chill") {
-    return {
-      routeId: "benches",
-      focusPoiId: "lily-lake-promenade",
-      name: "Lily Lake Promenade & Benches",
-      badge: "Step-Free · ~2.5 km",
-      reason: "Flat, shady lakeside loop with four benches and easy access to Monkey Corner.",
-    };
-  }
-  if (who === "kids" && time === "2hr") {
-    return {
-      routeId: "route-5km-yellow",
-      focusPoiId: "kfeet-playground",
-      name: "5km Waterfall & KFEET Loop",
-      badge: "5 km · ~1.5–2 hrs",
-      reason: "Family favorite passing Lily Lake, the 50ft Waterfall, and the KFEET hedge maze.",
-    };
-  }
-  if (vibe === "chill" && time === "1hr") {
-    return {
-      routeId: "route-5km-yellow",
-      focusPoiId: "lily-lake-promenade",
-      name: "Lily Lake & 5km Waterfall",
-      badge: "5 km · ~1 hr",
-      reason: "Relaxed shaded murram trail with plenty of benches and river views.",
-    };
-  }
-  if (vibe === "sweat" && time === "2hr") {
-    return {
-      routeId: "route-15km-green",
-      focusPoiId: "junction-12-hill",
-      name: "15km Perimeter Endurance Loop",
-      badge: "15 km · ~2.5 hrs",
-      reason: "Full forest circuit tackling Junction 12 hill climbs, Sigiria ridge, and Ruaka valley.",
-    };
-  }
-  if (vibe === "sweat" && time === "1hr") {
-    return {
-      routeId: "route-10km-blue",
-      focusPoiId: "runner-water-sprint",
-      name: "10km Caves & Sprint Strip",
-      badge: "10 km · ~1 hr brisk",
-      reason: "Fast-paced murram track connecting the Sprint Strip, Junction 12 climb, and Caves.",
-    };
-  }
-  if (who === "dogs" && vibe === "scenic") {
-    return {
-      routeId: "route-10km-blue",
-      focusPoiId: "mau-mau-caves",
-      name: time === "2hr" ? "10km Caves & River Trail" : "5km Waterfall & Panya Loop",
-      badge: time === "2hr" ? "10 km · ~2 hrs" : "5 km · ~1 hr",
-      reason: "Wide leafy trails with shaded water stops and quiet forest corridors.",
-    };
-  }
-  if (who === "solo" && vibe === "scenic") {
-    return time === "2hr"
-      ? {
-          routeId: "route-10km-blue",
-          focusPoiId: "secret-second-waterfall",
-          name: "10km Caves & Secret Waterfall",
-          badge: "10 km · ~2 hrs",
-          reason: "Follow the caves track and slip onto the River Gorge Panya to find the Secret 2nd Falls.",
-        }
-      : {
-          routeId: "panya",
-          focusPoiId: "secret-second-waterfall",
-          name: "Secret 2nd Waterfall Panya",
-          badge: "Hidden Shortcuts · ~1 hr",
-          reason: "Take the quiet Bamboo Culvert & River Gorge Panya past both waterfalls.",
-        };
-  }
-  return {
-    routeId: "route-5km-yellow",
-    focusPoiId: "waterfall-bench-deck",
-    name: "5km Waterfall Loop",
-    badge: "5 km · ~1 hr",
-    reason: "Karura's classic scenic trail past Lily Lake, Monkey Corner, and the 50ft Falls.",
-  };
-}
-
 export function openRecommenderModal() {
   closePartySheet();
   closePoiSheet();
@@ -1428,7 +1381,7 @@ function syncUserBadgesAndProfileDOM(nearestJunctionText) {
   setTxt("badges-level-pill", `LVL ${level}`);
   setTxt("xp-progress-text", `${xp} / 500 XP`);
   setTxt("total-xp-text", `${totalXp} XP`);
-  setTxt("badges-dist-stat", `${getWalkedKm()} km`);
+  setTxt("badges-dist-stat", `${getLifetimeKm()} km`);
 
   const nameInput = document.getElementById("explorerNameInput");
   if (nameInput && document.activeElement !== nameInput) {
@@ -1558,6 +1511,7 @@ function initSocketAndPartyLobby(mapController) {
       rx: prev ? prev.rx : gx,
       ry: prev ? prev.ry : gy,
       color: peer.avatarColor || "#ff9800",
+      stats: peer.stats || (prev ? prev.stats : null) || null,
     });
     mapController.markDirty();
   }
@@ -1594,38 +1548,59 @@ function initSocketAndPartyLobby(mapController) {
     const leaveBtn = document.getElementById("leavePartyBtn");
     const preview = document.getElementById("partyCodePreview");
 
+    const memberRow = (name, color, line1, line2) => {
+      const row = document.createElement("div");
+      row.className = "flex items-center justify-between gap-3 rounded-2xl bg-[#132216] px-3.5 py-2.5";
+      const left = document.createElement("div");
+      left.className = "flex items-center gap-2.5 min-w-0";
+      const dot = document.createElement("span");
+      dot.className = "w-2.5 h-2.5 rounded-full shrink-0";
+      dot.style.background = color;
+      const label = document.createElement("span");
+      label.className = "font-heading font-extrabold text-[13px] text-[#ecfdf5] truncate";
+      label.textContent = name;
+      left.append(dot, label);
+      const right = document.createElement("div");
+      right.className = "text-right shrink-0";
+      const a = document.createElement("div");
+      a.className = "font-mono text-[11px] font-bold text-[#a7f3d0]";
+      a.textContent = line1;
+      right.append(a);
+      if (line2) {
+        const b = document.createElement("div");
+        b.className = "text-[10px] text-[#9ab8a4]";
+        b.textContent = line2;
+        right.append(b);
+      }
+      row.append(left, right);
+      return row;
+    };
+
     const renderMemberList = () => {
       if (!rosterList) return;
       rosterList.replaceChildren();
+      const me = currentWalkStats();
       const myPos = mapController?.getPlayerTile?.() || { x: 4.5, y: 18.5 };
-      const myKm = ((getEffectiveSteps() * 0.762) / 1000).toFixed(2);
-      const myBpm = AppState.estimatedBpm ? `${AppState.estimatedBpm} bpm` : "idle";
-
-      const selfRow = document.createElement("div");
-      selfRow.className = "flex items-center justify-between gap-2 bg-[#132216] rounded-xl px-3 py-2";
-      selfRow.innerHTML = `
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="w-2.5 h-2.5 rounded-full bg-[#2d9d5c] shrink-0"></span>
-          <span class="font-heading font-black text-[#ecfdf5] truncate">${AppState.user.name} (You)</span>
-        </div>
-        <span class="font-mono text-[11px] text-[#a7f3d0] shrink-0">${myKm} km · ${myBpm}</span>
-      `;
-      rosterList.appendChild(selfRow);
-
+      rosterList.append(
+        memberRow(
+          `${AppState.user.name} (you)`,
+          AppState.user.avatarColor || "#22c55e",
+          `${me.km.toFixed(2)} km · ${me.steps.toLocaleString()} steps`,
+          me.walking ? "Walking" : "Not walking",
+        ),
+      );
       for (const peer of AppState.peers.values()) {
-        const distMeters = Math.round(Math.hypot((peer.x ?? myPos.x) - myPos.x, (peer.y ?? myPos.y) - myPos.y) * 95);
-        const distText = distMeters >= 1000 ? `${(distMeters / 1000).toFixed(2)} km away` : `${distMeters} m away`;
-        const row = document.createElement("div");
-        row.className = "flex items-center justify-between gap-2 bg-[#132216] rounded-xl px-3 py-2";
-        const dotColor = peer.avatarColor || "#f59e0b";
-        row.innerHTML = `
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${dotColor}"></span>
-            <span class="font-heading font-bold text-[#e9d8a6] truncate">${String(peer.name || "Explorer")}</span>
-          </div>
-          <span class="font-mono text-[11px] text-[#9ab8a4] shrink-0">${distText}</span>
-        `;
-        rosterList.appendChild(row);
+        const metres = Math.round(Math.hypot((peer.x ?? myPos.x) - myPos.x, (peer.y ?? myPos.y) - myPos.y) * METERS_PER_TILE);
+        const away = metres >= 1000 ? `${(metres / 1000).toFixed(1)} km away` : `${metres} m away`;
+        const st = peer.stats;
+        rosterList.append(
+          memberRow(
+            String(peer.name || "Explorer"),
+            peer.color || "#f59e0b",
+            st ? `${st.km.toFixed(2)} km · ${st.steps.toLocaleString()} steps` : "Joined",
+            st && st.walking ? `Walking · ${away}` : away,
+          ),
+        );
       }
     };
 
@@ -1663,6 +1638,19 @@ function initSocketAndPartyLobby(mapController) {
     }
     renderMemberList();
   }
+
+  let lastRosterPaintAt = 0;
+
+  // Share your walk stats with the party every few seconds, even while standing still.
+  setInterval(() => {
+    if (AppState.partySheetOpen) updatePartyRosterDOM();
+    const sock = AppState.socket;
+    if (sock?.connected && AppState.roomCode) {
+      const p = mapController.getPlayerTile();
+      sock.volatile.emit("pos", { x: p.x, y: p.y, mode: "hiker", stats: currentWalkStats() });
+    }
+  }, 3000);
+  updatePartyRosterDOM();
 
   function buildJoinPayload(cleanCode) {
     const p = mapController.getPlayerTile();
@@ -1715,7 +1703,13 @@ function initSocketAndPartyLobby(mapController) {
         existing.x = pos.x;
         existing.y = pos.y;
         existing.it = Boolean(pos.it);
+        if (pos.stats) existing.stats = pos.stats;
         mapController.markDirty();
+        const nowMs = performance.now();
+        if (nowMs - lastRosterPaintAt > 1000) {
+          lastRosterPaintAt = nowMs;
+          updatePartyRosterDOM();
+        }
       }
     });
 
@@ -2176,6 +2170,18 @@ function initPoiSheetEvents(mapController) {
     const poi = AppState.selectedPoi;
     if (!poi) return;
     const alreadyVisited = AppState.visitedPois.has(poi.id);
+    if (!alreadyVisited && !isLive()) {
+      showToast("Stamps unlock when you're at the spot in Karura.");
+      return;
+    }
+    if (!alreadyVisited && !DEMO_MODE && poi.position) {
+      const me = mapController.getPlayerTile();
+      const away = Math.hypot(poi.position.x + 0.5 - me.x, poi.position.y + 0.5 - me.y) * METERS_PER_TILE;
+      if (away > 250) {
+        showToast(`Walk to ${poi.name} to check in. You're about ${Math.round(away / 10) * 10} m away.`);
+        return;
+      }
+    }
     if (!alreadyVisited) {
       AppState.visitedPois.add(poi.id);
       awardXp(100);
@@ -2225,6 +2231,7 @@ function initForestCanvas() {
   const GPS_GLIDE_SPEED = 3; // tiles / second (avatar catching up to the blue dot)
   const ARRIVE_TILES = 0.3;
   const UNLOCK_TILES = 0.6;
+  const DOCK_FOLLOW_OFFSET_PX = 64; // keeps your dot clear of the bottom walk card
 
   const noopController = {
     getPlayerTile: () => ({ ...START }),
@@ -2299,15 +2306,22 @@ function initForestCanvas() {
     return routeBetween(AppState.net, from, to);
   }
 
-  function startWalk(points, speed) {
+  /** `source` is "gps" (your real position) or "tap" (a preview walk). */
+  function startWalk(points, speed, source = "tap") {
     if (!points || points.length < 2) {
       player.walk = null;
       return;
     }
-    player.walk = { path: createPath(points), d: 0, speed };
+    // In the forest the dot follows your phone's GPS. Taps only plan a route.
+    if (source === "tap" && isLive() && !DEMO_MODE) return;
+    player.walk = { path: createPath(points), d: 0, speed, source };
   }
 
   function walkToPoint(tx, ty, { keepNav = false } = {}) {
+    if (isLive() && !DEMO_MODE) {
+      showToast("Your dot follows your GPS. Tap a junction for directions.");
+      return;
+    }
     const route = routeTo({ x: tx, y: ty });
     if (!route) {
       showToast("No trail route found from here.");
@@ -2340,7 +2354,7 @@ function initForestCanvas() {
     const { marker, dist } = nearestMarker();
     if (!marker) return;
     syncUserBadgesAndProfileDOM(`${dist <= 1 ? "At" : "Near"} ${marker.name} (J${marker.junctionNumber})`);
-    if (dist <= UNLOCK_TILES && !AppState.visitedPois.has(marker.id)) {
+    if (isLive() && dist <= UNLOCK_TILES && !AppState.visitedPois.has(marker.id)) {
       AppState.visitedPois.add(marker.id);
       unlockBadgeForPoi(marker.id);
       savePersistedProgress();
@@ -2443,14 +2457,19 @@ function initForestCanvas() {
     try {
       const { latitude, longitude, accuracy } = pos.coords;
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+      // A very rough fix (cell tower, Wi-Fi guess) can't say where you are. Keep waiting.
+      if (Number.isFinite(accuracy) && accuracy > 300) return;
 
-      const centred = getMarkers().map((m) => ({ ...m, position: { ...m.position, x: m.position.x + 0.5, y: m.position.y + 0.5 } }));
-      const g = latLngToCalibratedGrid(latitude, longitude, centred);
-      if (!g.inside) {
+      const markers = getMarkers();
+      if (!isNearKarura(latitude, longitude, markers)) {
         AppState.gpsFix = null;
-        showToast("You're outside Karura. Tap the map to explore!");
+        setPresence("outside");
         return;
       }
+      setPresence("inside");
+
+      const centred = markers.map((m) => ({ ...m, position: { ...m.position, x: m.position.x + 0.5, y: m.position.y + 0.5 } }));
+      const g = latLngToCalibratedGrid(latitude, longitude, centred);
 
       const snap = snapToNetwork(AppState.net, g.x, g.y);
       if (!snap) return;
@@ -2470,20 +2489,23 @@ function initForestCanvas() {
         offTrailWarned = false;
       }
 
-      // Glide the avatar along the curves to the snapped point.
+      // Glide the avatar along the curves to the snapped point. Small gaps are GPS
+      // jitter, so ignore them or a phone sitting still would "walk" on its own.
       const gap = Math.hypot(snap.x - player.x, snap.y - player.y);
-      if (gap > 0.01) {
+      const jitterM = Math.max(6, Math.min(25, (Number.isFinite(accuracy) ? accuracy : 10) * 0.4));
+      if (gap * METERS_PER_TILE > jitterM) {
         const from = snapToNetwork(AppState.net, player.x, player.y);
         const route = routeBetween(AppState.net, from, snap);
-        if (route) startWalk(route.points, Math.max(GPS_GLIDE_SPEED, gap * 2));
+        if (route) startWalk(route.points, Math.max(GPS_GLIDE_SPEED, gap * 2), "gps");
       }
 
       // Distance-to-steps fallback (ignored automatically while the motion sensor is live).
       const here = { lat: latitude, lng: longitude };
       if (lastGps && (!Number.isFinite(accuracy) || accuracy <= 35)) {
         const m = haversineMeters(lastGps, here);
-        if (m >= 1.5 && m <= 80) AppState.stepCounter?.addGpsMeters(m);
-        if (m >= 1.5) lastGps = here;
+        const minStepM = Math.max(3, (Number.isFinite(accuracy) ? accuracy : 0) * 0.3);
+        if (m >= minStepM && m <= 80) AppState.stepCounter?.addGpsMeters(m);
+        if (m >= minStepM) lastGps = here;
       } else if (!lastGps) {
         lastGps = here;
       }
@@ -2491,6 +2513,41 @@ function initForestCanvas() {
       console.error("[KaruraQuest] GPS fix error:", err);
     }
   }
+
+  /** Start watching GPS once. Safe to call repeatedly. */
+  function ensureGps() {
+    if (AppState.gpsWatchStop) return;
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setPresence("denied");
+      return;
+    }
+    let announcedSearch = false;
+    try {
+      AppState.gpsWatchStop = watchGps({
+        onFix: (pos) => {
+          const first = !AppState.gpsFix;
+          handleGpsFix(pos);
+          if (first && AppState.gpsFix) showToast("GPS locked to the nearest trail");
+        },
+        onError: (err) => {
+          if (err?.code === "denied" || err?.code === "unsupported") {
+            AppState.gpsWatchStop?.();
+            AppState.gpsWatchStop = null;
+            AppState.gpsFix = null;
+            setPresence("denied");
+          } else if (!announcedSearch) {
+            announcedSearch = true;
+            showToast(err?.message || "Looking for your location…");
+          }
+        },
+      });
+    } catch {
+      AppState.gpsWatchStop = null;
+      setPresence("denied");
+    }
+  }
+  AppState.ensureGps = ensureGps;
+  AppState.getNearestMarker = () => nearestMarker().marker;
 
   // ------------------------------------------------------------------------
   // Tag mode + collision effects
@@ -2907,6 +2964,22 @@ function initForestCanvas() {
     return null;
   }
 
+  /** The path you have actually walked this trip, as a soft blue line behind your dot. */
+  function drawWalkedTrail() {
+    const h = AppState.walkHistory;
+    if (!isLive() || !hasWalkSession() || h.length < 2) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(96, 165, 250, 0.85)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(h[0].x * TILE, h[0].y * TILE);
+    for (let i = 1; i < h.length; i++) ctx.lineTo(h[i].x * TILE, h[i].y * TILE);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawGlowingBreadcrumbs(now) {
     const pts = activeRoutePoints();
     if (!pts || pts.length < 2) return;
@@ -3041,12 +3114,16 @@ function initForestCanvas() {
           const moved = Math.hypot(p.x - player.x, p.y - player.y);
           player.x = p.x;
           player.y = p.y;
-          AppState.tilesWalked += moved;
           moving = true;
-          const last = AppState.walkHistory[AppState.walkHistory.length - 1];
-          if (!last || Math.hypot(last.x - p.x, last.y - p.y) >= 0.25) {
-            AppState.walkHistory.push({ x: p.x, y: p.y });
-            if (AppState.walkHistory.length > 400) AppState.walkHistory.shift();
+          // Only real movement in the forest counts. Preview walks never touch your stats.
+          if (isLive() && (w.source === "gps" || DEMO_MODE)) {
+            AppState.tilesWalked += moved;
+            AppState.walkSession.addMeters(moved * METERS_PER_TILE);
+            const last = AppState.walkHistory[AppState.walkHistory.length - 1];
+            if (!last || Math.hypot(last.x - p.x, last.y - p.y) >= 0.12) {
+              AppState.walkHistory.push({ x: p.x, y: p.y });
+              if (AppState.walkHistory.length > 600) AppState.walkHistory.shift();
+            }
           }
         }
         if (w.d >= w.path.length) player.walk = null;
@@ -3057,7 +3134,7 @@ function initForestCanvas() {
         }
         if (AppState.socket?.connected && AppState.roomCode && now - lastEmitAt > 120) {
           lastEmitAt = now;
-          AppState.socket.volatile.emit("pos", { x: player.x, y: player.y, mode: "hiker" });
+          AppState.socket.volatile.emit("pos", { x: player.x, y: player.y, mode: "hiker", stats: currentWalkStats() });
         }
       }
 
@@ -3071,7 +3148,7 @@ function initForestCanvas() {
 
       if (camera.followPlayer && !camera.fullMapMode) {
         camera.targetCx = player.x * TILE;
-        camera.targetCy = player.y * TILE;
+        camera.targetCy = player.y * TILE + DOCK_FOLLOW_OFFSET_PX / camera.zoom;
       }
       clampCamera();
       camera.zoom += (camera.targetZoom - camera.zoom) * 0.22;
@@ -3089,6 +3166,7 @@ function initForestCanvas() {
       ctx.drawImage(terrainLayer, 0, 0, WorldW, WorldH);
       ctx.drawImage(overlayLayer, 0, 0, WorldW, WorldH);
 
+      drawWalkedTrail();
       drawGlowingBreadcrumbs(now);
 
       AppState.pingBeacons = AppState.pingBeacons.filter((b) => b.expiresAt > now);
@@ -3280,8 +3358,8 @@ function initForestCanvas() {
     overlayDirty = true;
     routeChips.forEach((c) => {
       const active = (c.getAttribute("data-route") || "all") === AppState.activeRouteFilter;
-      c.classList.toggle("ring-2", active);
-      c.classList.toggle("ring-[#e9d8a6]", active);
+      c.classList.toggle("route-chip-active", active);
+      c.setAttribute("aria-pressed", String(active));
     });
     if (AppState.activeRouteFilter !== "all") {
       camera.targetZoom = Math.max(camera.minZoom, computeFitZoom() * 1.08);
@@ -3316,28 +3394,10 @@ function initForestCanvas() {
 
   document.getElementById("recenterBtn")?.addEventListener("click", () => {
     focusOnPlayer(1.5);
-    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
-      showToast("GPS disabled. Tap the map to explore!");
-      return;
+    if (AppState.presence === "denied") {
+      showToast("Location is off. Allow it in your browser settings for live tracking.");
     }
-    if (AppState.gpsWatchStop) return;
-    try {
-      AppState.gpsWatchStop = watchGps({
-        onFix: (pos) => {
-          const first = !AppState.gpsFix;
-          handleGpsFix(pos);
-          if (first && AppState.gpsFix) showToast("GPS locked to the nearest trail");
-        },
-        onError: () => {
-          AppState.gpsWatchStop = null;
-          AppState.gpsFix = null;
-          showToast("GPS disabled. Tap the map to explore!");
-        },
-      });
-    } catch {
-      AppState.gpsWatchStop = null;
-      showToast("GPS disabled. Tap the map to explore!");
-    }
+    ensureGps();
   });
 
   const audioBtn = document.getElementById("audioToggleBtn");
@@ -3359,6 +3419,8 @@ function initForestCanvas() {
   });
 
   document.getElementById("confirm-finish-btn")?.addEventListener("click", () => {
+    AppState.walkSession.end();
+    renderWalkDock();
     closeFinishModal();
     navigateTo("journal");
     document.getElementById("checkin-btn")?.click();
@@ -3412,6 +3474,7 @@ function initForestCanvas() {
     focusOnPlayer,
     resetToGateA,
     spawnTagFx,
+    ensureGps,
     markDirty: () => {},
     markOverlayDirty: () => {
       overlayDirty = true;
@@ -3541,26 +3604,40 @@ function initJournalAndOfflineSync(mapController) {
 
   const todayKey = `kq:checkin:${new Date().toISOString().slice(0, 10)}`;
 
+  /** One note in the feed: what was seen, where, and when. Built with textContent only. */
   function createDispatchCard(item) {
-    const card = document.createElement("div");
-    card.className = "rounded-2xl bg-[#132216] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.4)] flex flex-col gap-2.5";
+    const text = String(item.text || "");
+    const isHazard = text.includes("⚠️") || item.isCritique;
+    const icon = isHazard ? "⚠️" : extractWildlifeEmoji(text) || "📝";
 
-    const header = document.createElement("div");
-    header.className = "flex items-center justify-between gap-2";
-    header.innerHTML = `
-      <span class="loc-tag font-heading text-xs font-extrabold text-[#e9d8a6]"></span>
-      <span class="time-tag font-mono text-[10px] text-[#9ab8a4]"></span>
-    `;
-    header.querySelector(".loc-tag").textContent = item.location || "Karura Trail";
-    header.querySelector(".time-tag").textContent = item.resolved
-      ? "✓ Cleared by Rangers"
-      : item.time || "Earlier today";
+    const card = document.createElement("article");
+    card.className = "note-card flex gap-3 rounded-2xl bg-[#132216] p-3.5";
 
-    const bodyP = document.createElement("p");
-    bodyP.className = "font-body text-[14px] text-[#ecfdf5] bg-[#0a140d] p-3 rounded-2xl leading-snug";
-    bodyP.textContent = item.text;
+    const badge = document.createElement("div");
+    badge.className = `shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-lg ${
+      isHazard ? "bg-[#3a2a0f]" : "bg-[#0a140d]"
+    }`;
+    badge.setAttribute("aria-hidden", "true");
+    badge.textContent = icon;
 
-    card.append(header, bodyP);
+    const body = document.createElement("div");
+    body.className = "min-w-0 flex-1";
+    const meta = document.createElement("div");
+    meta.className = "flex items-center justify-between gap-2";
+    const loc = document.createElement("span");
+    loc.className = "font-heading text-[13px] font-extrabold text-[#e9d8a6] truncate";
+    loc.textContent = item.location || "Karura trail";
+    const time = document.createElement("span");
+    time.className = `shrink-0 text-[11px] ${item.resolved ? "text-[#6ee7a8] font-bold" : "text-[#9ab8a4]"}`;
+    time.textContent = item.resolved ? "Cleared by rangers" : item.time || "Earlier today";
+    meta.append(loc, time);
+
+    const p = document.createElement("p");
+    p.className = "mt-1 font-body text-[14px] text-[#ecfdf5] leading-snug break-words";
+    p.textContent = text;
+
+    body.append(meta, p);
+    card.append(badge, body);
     return card;
   }
 
@@ -3636,6 +3713,10 @@ function initJournalAndOfflineSync(mapController) {
 
   checkinBtn?.addEventListener("click", async () => {
     if (checkinBtn.disabled) return;
+    if (!isLive()) {
+      showToast("You can sign the trail book once you're in Karura.");
+      return;
+    }
     checkinBtn.disabled = true;
 
     const clientId = createClientId();
@@ -4014,36 +4095,121 @@ function initBadgesView() {
 // ============================================================================
 // 11b. v1.3: LIVE STEPS, EXPLORER PROFILE & "CAPTURE THE MOMENT"
 // ============================================================================
-const _stepHistory = [];
+// ----------------------------------------------------------------------------
+// Walk dock: timer, distance, steps and estimated heart rate for the current walk
+// ----------------------------------------------------------------------------
+const cadenceWindow = []; // [{ t, steps }] over the last ~20 s of an active walk
 
-function estimateHeartRateFromSteps(steps) {
-  const now = Date.now();
-  _stepHistory.push({ t: now, steps });
-  while (_stepHistory.length > 2 && now - _stepHistory[0].t > 20_000) {
-    _stepHistory.shift();
+function sampleBpm() {
+  const session = AppState.walkSession;
+  if (session.state !== "active") {
+    cadenceWindow.length = 0;
+    return session.state === "paused" ? AppState.estimatedBpm : null;
   }
-  if (_stepHistory.length < 2 || steps <= 0) return null;
-  const dtMin = Math.max(0.05, (now - _stepHistory[0].t) / 60_000);
-  const deltaSteps = Math.max(0, steps - _stepHistory[0].steps);
-  const cadence = deltaSteps / dtMin;
-  if (cadence < 5) return 76;
-  return Math.min(162, Math.round(76 + cadence * 0.48));
+  const now = Date.now();
+  cadenceWindow.push({ t: now, steps: session.steps });
+  while (cadenceWindow.length > 2 && now - cadenceWindow[0].t > 20_000) cadenceWindow.shift();
+  if (cadenceWindow.length < 4) return null;
+  const first = cadenceWindow[0];
+  const mins = Math.max(0.05, (now - first.t) / 60_000);
+  return estimateBpm(Math.max(0, session.steps - first.steps) / mins);
 }
 
-function updateStepHud(steps, source) {
-  const countEl = document.getElementById("stepCountText");
-  const kmEl = document.getElementById("kmCountText");
-  const hrEl = document.getElementById("hrBpmText");
-  const srcEl = document.getElementById("stepSourceBadge");
-  const rounded = Math.round(steps);
-  const km = ((rounded * 0.762) / 1000).toFixed(2);
-  const bpm = estimateHeartRateFromSteps(rounded);
-  AppState.estimatedBpm = bpm;
+/** What this walker shares with their party. */
+function currentWalkStats() {
+  const s = AppState.walkSession;
+  return {
+    km: Math.round((s.meters / 1000) * 100) / 100,
+    steps: Math.round(s.steps),
+    bpm: AppState.estimatedBpm || 0,
+    walking: s.state === "active",
+  };
+}
 
-  if (countEl) countEl.textContent = rounded.toLocaleString();
-  if (kmEl) kmEl.textContent = `${km} km`;
-  if (hrEl) hrEl.textContent = bpm ? `♥ ${bpm}` : "♥ --";
+function renderWalkDock() {
+  const s = AppState.walkSession;
+  const set = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = v;
+  };
+  const running = s.state === "active" || s.state === "paused";
+
+  set("walkTimeText", formatDuration(s.elapsedMs()));
+  set("kmCountText", (s.meters / 1000).toFixed(2));
+  set("stepCountText", Math.round(s.steps).toLocaleString());
+  set("paceText", formatPace(s.paceSecPerKm()));
+  set("hrBpmText", AppState.estimatedBpm ? String(AppState.estimatedBpm) : "--");
+
+  const grid = document.getElementById("walkStatsGrid");
+  if (grid) grid.hidden = !running;
+  const endBtn = document.getElementById("finishTrailBtn");
+  if (endBtn) endBtn.hidden = !running;
+
+  const labels = {
+    idle: ["play_arrow", "Start walk"],
+    active: ["pause", "Pause"],
+    paused: ["play_arrow", "Resume"],
+    ended: ["play_arrow", "New walk"],
+  };
+  const [icon, text] = labels[s.state] || labels.idle;
+  set("walkPrimaryIcon", icon);
+  set("walkPrimaryLabel", text);
+
+  let hint;
+  if (s.state === "active") hint = AppState.roomCode ? `Walking with room ${AppState.roomCode}` : "Walking";
+  else if (s.state === "paused") hint = "Paused";
+  else if (s.state === "ended") hint = "Walk saved";
+  else if (isLive()) hint = "You're in Karura";
+  else if (AppState.presence === "checking") hint = "Finding you…";
+  else hint = "Preview · starts once you're in Karura";
+  set("walkDockHint", hint);
+}
+
+function updateStepHud(total, source) {
+  AppState.walkSession.syncSteps(Math.round(total));
+  const srcEl = document.getElementById("stepSourceBadge");
   if (srcEl) srcEl.textContent = source === "motion" ? "sensor" : source === "gps" ? "gps" : "idle";
+  renderWalkDock();
+}
+
+function initWalkDock(mapController) {
+  const session = AppState.walkSession;
+
+  document.getElementById("walkPrimaryBtn")?.addEventListener("click", () => {
+    if (session.state === "active") {
+      session.pause();
+      showToast("Walk paused");
+    } else if (session.state === "paused") {
+      session.resume();
+      showToast("Walk resumed");
+    } else {
+      if (!isLive()) {
+        AppState.ensureGps?.();
+        showToast(
+          AppState.presence === "denied"
+            ? "Turn on location to track a walk."
+            : "You'll be able to start once you're in Karura.",
+        );
+        return;
+      }
+      startStepTracking().then((ok) => {
+        if (!ok) showToast("No motion sensor. Counting steps from GPS distance.");
+      });
+      session.start(Math.round(AppState.stepCounter?.steps || 0));
+      const me = mapController.getPlayerTile();
+      AppState.walkHistory = [{ x: me.x, y: me.y }];
+      AppState.estimatedBpm = null;
+      cadenceWindow.length = 0;
+      showToast("Walk started. Enjoy the forest!");
+    }
+    renderWalkDock();
+  });
+
+  setInterval(() => {
+    AppState.estimatedBpm = sampleBpm();
+    renderWalkDock();
+  }, 1000);
+  renderWalkDock();
 }
 
 async function startStepTracking() {
@@ -4368,6 +4534,58 @@ function initIntroSplash() {
   window.setTimeout(dismiss, 1700);
 }
 
+// ----------------------------------------------------------------------------
+// First-visit guide + quick note chips
+// ----------------------------------------------------------------------------
+const GUIDE_SEEN_KEY = "kq:guide_seen";
+
+function initGuide() {
+  const dialog = document.getElementById("guide-modal");
+  if (!dialog) return;
+  const open = () => {
+    if (typeof dialog.showModal === "function") {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+  };
+  const close = () => {
+    try {
+      localStorage.setItem(GUIDE_SEEN_KEY, "1");
+    } catch {}
+    if (typeof dialog.close === "function") dialog.close();
+    else dialog.removeAttribute("open");
+  };
+  document.getElementById("openGuideBtn")?.addEventListener("click", open);
+  document.getElementById("closeGuideBtn")?.addEventListener("click", close);
+  document.getElementById("guideDoneBtn")?.addEventListener("click", close);
+  attachDialogLightDismissFallback(dialog);
+  AppState.openGuide = open;
+  AppState.guideSeen = (() => {
+    try {
+      return localStorage.getItem(GUIDE_SEEN_KEY) === "1";
+    } catch {
+      return true;
+    }
+  })();
+}
+
+/** One tap adds a common trail condition to the note instead of typing it. */
+function initConditionChips() {
+  const input = document.getElementById("note-input");
+  if (!input) return;
+  document.querySelectorAll("[data-note-phrase]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const phrase = btn.getAttribute("data-note-phrase") || "";
+      if (!phrase || input.value.includes(phrase)) return;
+      const base = input.value.trim();
+      input.value = (base ? `${base}. ${phrase}` : phrase).slice(0, input.maxLength > 0 ? input.maxLength : 240);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+    });
+  });
+}
+
 function bootSpa() {
   initIntroSplash();
   closePartySheet();
@@ -4397,6 +4615,10 @@ function bootSpa() {
   safeRun(() => initGatePassCalculatorModal());
   safeRun(() => initSosModal(mapController));
   safeRun(() => initRouteRecommenderModal(mapController));
+  safeRun(() => initWalkDock(mapController));
+  safeRun(() => renderPresenceChip());
+  safeRun(() => initGuide());
+  safeRun(() => initConditionChips());
   safeRun(() => initSocketAndPartyLobby(mapController));
   safeRun(() => initJournalAndOfflineSync(mapController));
   safeRun(() => initRangerDeskView(mapController));

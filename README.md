@@ -1,80 +1,88 @@
-# 🌿 Karura Quest — Trail Companion & Offline Forest Map
+# 🌿 Karura Quest — Trail Companion for Karura Forest
 
-**Karura Quest** is a fast, mobile-first web app built for walking, running, and cycling in **Karura Forest (Nairobi, Kenya)**. It works right in your phone's browser—even deep under the forest canopy when mobile signal drops.
-
----
-
-## ✨ What It Does
-
-- **Smooth Vector Trail Map:** See the **15 km Walking Loop**, **5 km Waterfall Loop**, **10 km Running Track**, **12 km Cycling Trail**, and all **5 hidden *Panya* shortcuts** (including the **Secret 2nd Waterfall** at J15).
-- **Live GPS Blue Dot & Tap-to-Walk:** Automatically snaps your GPS position smoothly onto the nearest trail curve, or lets you tap any landmark to preview walking distance and time.
-- **Smart Trail Finder (💡):** Tap the glowing lightbulb on the map, answer 3 quick questions (*Who's walking?*, *What's the vibe?*, *How much time?*), and get an instant trail recommendation highlighted on the map.
-- **Wildlife Sightings & Trail Whispers:** Drop notes for fellow explorers and tag wildlife (**🐒 Monkey**, **🦌 Duiker**, **🦅 Eagle**) or trail hazards (**⚠️**) directly onto map junctions. Works offline and syncs automatically when signal returns.
-- **Trail Party (4-Letter Room Codes):** Walk with friends or family! Share a 4-letter code (like `KARU`) or invite link to see each other on the map and send one-tap regroup pings (*Regroup*, *Waterfall*, *Gate A*).
-- **Explorer's Passport & Badges:** Collect all **7 Karura Passport Stamps** as you explore gates, caves, waterfalls, and KFEET.
-- **Safety First (ICE & 6 PM Sunset Alert):**
-  - Save an **Emergency Contact (ICE)** privately on your phone (never sent to any server).
-  - Tap the red **ICE** button anytime to call your contact, call KFS emergency support, or route straight to the **nearest exit gate**.
-  - Automatic **EAT Sunset Warning** before the 6:00 PM gate closing time.
-- **Gate Entry & Bike Fee Calculator:** Quickly estimate Kenya Forest Service (KFS) entry, parking, and bike rental fees before arriving at the gate.
-- **Eco-Themed Finish Postcard:** Capture a photo at the end of your walk with your steps, distance, and trail stamp overlaid for easy sharing.
+**Karura Quest** is a phone-first web app for walking, running and cycling in **Karura Forest, Nairobi**. Open it in your browser, add it to your home screen, and it keeps working under the trees when signal drops.
 
 ---
 
-## 🥾 How to Use Karura Quest
+## ✨ What it does
 
-### 1. Before You Enter the Forest
-1. Open the app on your phone's browser (Chrome on Android or Safari on iPhone).
-2. Keep or reroll your Kenyan wildlife explorer name (e.g., *Chebet the Ndovu*), and tap the **padlock** icon to save it on your phone.
-3. *(Optional)* Enter an **Emergency Contact (ICE)** phone number—this stays strictly on your phone.
-4. Choose **Solo Walk** or **Trail Party**, then tap **Open Trail Map**.
-5. **Allow Location (GPS)** when prompted, and tap **Share → Add to Home Screen** (iPhone) or **Install App** (Android) so it works smoothly offline.
-
-### 2. While Walking the Trails
-- **Find the Right Loop:** Tap the **💡 Lightbulb** button in the bottom-right corner to get a 3-question trail recommendation, or use the color-coded filter pills at the top (**All Trails**, **Walking 15km**, **Waterfall 5km**, **Running 10km**, **Cycling 12km**, **Panya Shortcuts**, **Benches**).
-- **Check Landmarks:** Tap any junction circle on the map to see shade %, gradient, bench availability, tips, and walking ETA.
-- **Log Sightings:** Switch to the **Log** tab to share a note or wildlife pin (`🐒`, `🦌`, `🦅`, `⚠️`). If you have no signal, it stays **Tucked in pack** and uploads automatically once you reconnect.
-- **Collect Stamps:** Visit key landmarks (or check in near them) to stamp your **Explorer's Passport** in the **Badges** tab.
-
-### 3. Safety & Finishing Up
-- **Need Help or Running Late?** Tap the red **ICE** button at the top right to call your emergency contact or get guided to the nearest exit gate (Gate A, Gate C, or Sigiria Gate).
-- **Finish Your Walk:** Tap **Finish Trail** at the bottom of the map to view your distance, steps, stamps earned, and snap a shareable **Karura Explorer Postcard**.
+- **Knows when you're really there.** At home the app is in **Preview**: plan routes, check fees, read notes. Once your GPS puts you inside Karura the top chip turns green (**In Karura**) and your dot follows you on the trail.
+- **Honest stamps.** Your Explorer's Passport starts at **0 / 7**. A stamp unlocks only when you walk up to that landmark. You can't earn them by tapping the map from your sofa.
+- **Walk tracking.** Tap **Start walk** and the bottom card shows **time, distance (km), steps, pace (min/km)** and an **estimated heart rate**. Pause and resume any time; tap **Finish** for your summary card. Stats only count while a walk is running.
+- **Your path drawn as you go.** A blue line shows the route you've actually walked this trip.
+- **Trail map.** The 5 km Waterfall, 10 km Run, 15 km Loop and 12 km Bike trails, plus 5 hidden *Panya* shortcuts and the **Secret 2nd Waterfall (J15)**. One row of colour-coded chips filters them.
+- **Pick a trail.** Answer 3 quick questions (who, vibe, time) and the best route is highlighted.
+- **Walk together.** Share a 4-letter code in **Party**. Everyone sees each other on the map, plus each person's distance, steps and whether they're walking right now.
+- **Notes for the next walker.** Tag wildlife (🐒 🦌 🦅) or hazards (⚠️), tap quick conditions (Muddy, Clear, Fallen tree…), and post. In the forest the note is pinned to the junction you're standing at. Offline notes wait in your pack and send when signal returns.
+- **Safety.** Save an emergency (ICE) number that never leaves your phone. The red button gives you Call ICE and a route to the nearest exit gate. A sunset banner warns you before the 6:00 PM closing.
+- **Gate fees and bike hire.** Work out your KFS entry total before you get to the gate.
+- **First-visit guide.** A short 4-step guide shows once; reopen it any time from the **?** button.
 
 ---
 
-## ❓ Frequently Asked Questions (FAQs)
+## 🥾 How to use it
 
-### Does it work without mobile internet inside the forest?
-**Yes!** Once you open the app (especially if you add it to your Home Screen), the map, routes, badges, and your ICE contact all work offline. Any trail notes you write offline are safely saved on your phone ("Tucked in pack") and sync automatically when your signal comes back.
+### Before you go
+1. Open the link on your phone (Safari on iPhone, Chrome on Android).
+2. Keep or reroll your explorer name and tap the padlock to save it.
+3. *(Optional)* Add an emergency (ICE) number. It stays on your phone.
+4. Pick **Solo walk** or **Trail party**, then **Open trail map**.
+5. Allow **Location** when asked, then **Add to Home Screen** so it works offline.
 
-### Why do I need an `https://` link instead of `http://`?
-Modern phones (iPhone and Android) block GPS location, step sensors, and camera access on unencrypted `http://` sites for security. Hosting the app on Render, Railway, or Fly.io gives you a secure `https://` link automatically.
+### At Karura
+1. Wait for the top chip to say **In Karura** (a few seconds once you're near a gate).
+2. Tap **Start walk**. Allow **Motion** on iPhone for the most accurate steps.
+3. Tap any junction for shade, gradient, benches and directions.
+4. Walk up to landmarks to collect stamps. Post a note in **Log** if you spot something.
+5. Tap **Finish** when you're done to see your summary and make a photo postcard.
 
-### Is my Emergency Contact (ICE) phone number shared with anyone?
-**No.** Your ICE number is stored strictly inside your own phone's browser storage (`localStorage`). It is never uploaded to the server or shared with other users.
-
-### How does the Step Counter work?
-When walking with GPS enabled, Karura Quest converts your trail distance into steps using a standard stride length and also listens to your phone's motion sensor when available.
-
-### How do Trail Party room codes work?
-Tap **Party** at the bottom, enter or share a 4-letter code (like `KARU`), and tap **Join Room**. Anyone in the same room code appears on your map in real time while you have mobile data.
-
-### What time do Karura Forest gates close?
-Gates close at **6:00 PM (18:00 EAT)**. Karura Quest displays a sunset alert banner in the late afternoon with a one-tap **Nearest Exit** button.
+### Walking with friends
+1. Open **Party**, enter a code like `KARU` and tap **Join room**, or share the invite link.
+2. Everyone in the room appears on the map with their distance and steps.
+3. Use the one-tap pings (**Regroup**, **Waterfall**, **Gate A**) to meet up.
 
 ---
 
-## 🚀 Running Locally & Hosting on Render
+## ❓ FAQs
 
-### Run on Your Computer
-- Requires **Node.js 22.5+** (uses built-in `node:sqlite`).
-- Install dependencies: `npm install`
-- Start the server: `npm start`
-- Run the core test suite:
-  `node --test test/v13-features.test.mjs test/sqlite-api.test.js test/geo.test.mjs test/rooms.test.js test/offline-queue.test.mjs`
+**I opened the app at home and nothing unlocked. Is it broken?**
+No, that's on purpose. At home you're in Preview. Stamps, steps and walk stats only count when you're physically in Karura.
 
-### Deploy to Render (1-Click Blueprint)
-This repo includes `render.yaml` configured for Node.js:
-1. Push this repo to GitHub.
-2. On [Render](https://render.com), choose **New → Web Service** (or **Blueprint**), connect your `karura-quest` repo, and deploy.
-3. Render uses `npm install --omit=dev` and `npm start`, with `/healthz` as the health check.
+**How does it know I'm in Karura?**
+It compares your GPS position with the surveyed junctions. Within about 900 m of the forest it switches to **In Karura**.
+
+**Does it work without signal in the forest?**
+Yes, once you've opened it (best after **Add to Home Screen**). The map, walk tracking, stamps and your ICE number all work offline. Notes are saved and sent later.
+
+**Is the heart rate real?**
+It's an **estimate** from your walking pace, not a measurement. Phones don't let websites read smartwatch sensors. Treat it as a rough guide only.
+
+**How are steps counted?**
+From your phone's motion sensor when it's allowed (iPhone asks once). If not, steps are worked out from the distance you walk.
+
+**Why must the link be `https://`?**
+Phones only give websites GPS, motion and camera access over secure links. Render, Railway and Fly.io all provide `https://` automatically.
+
+**Is my emergency number shared?**
+No. It's stored only in your browser on your phone and never sent to the server.
+
+**Can I try live tracking without going to Karura?**
+Add `?demo=1` to the link (e.g. `https://your-app.onrender.com/?demo=1`). Demo mode lets you tap-walk and see stats. Use it for testing only.
+
+**What time do the gates close?**
+6:00 PM (EAT). The app shows a warning with a **Nearest exit** button in the late afternoon.
+
+---
+
+## 🚀 Run locally & deploy
+
+### On your computer
+- Needs **Node.js 22.5+** (uses the built-in `node:sqlite`).
+- `npm install`, then `npm start` and open http://localhost:3000
+- Tests:
+  `node --test test/v13-features.test.mjs test/walk-session.test.mjs test/sqlite-api.test.js test/geo.test.mjs test/rooms.test.js test/offline-queue.test.mjs`
+
+### Render
+The repo includes `render.yaml`. Connect the GitHub repo on [Render](https://render.com) as a Blueprint or Web Service. Every push to `main` redeploys automatically. Health check: `/healthz`.
+
+> On Render's free plan, trail notes are stored on the server's temporary disk and reset when it restarts. Attach a persistent disk and set `SQLITE_PATH` to keep them.
