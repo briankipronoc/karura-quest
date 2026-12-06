@@ -1000,14 +1000,20 @@
         <span class="material-symbols-outlined text-[#1b683b] text-[22px]" aria-hidden="true">chevron_right</span>
       </div>
 
-      <!-- Weekly Totals & Walk History -->
+      <!-- Weekly Totals, Favorite Trail Counts & Walk History -->
       <div class="rounded-2xl bg-[#132216] p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <h2 class="font-heading text-[15px] font-black text-[#ecfdf5]">Your recent walks</h2>
           <span id="weeklyTotalsBar" class="font-mono text-[11px] font-bold text-[#a7f3d0]">This week: 0.0 km</span>
         </div>
+        <div id="trailCountsList" class="flex items-center gap-1.5 overflow-x-auto py-0.5"></div>
         <div id="walkHistoryList" class="space-y-2 text-xs"></div>
       </div>
+
+      <button id="switchProfileBtn" type="button" class="kq-btn kq-btn-ghost kq-btn-sm w-full">
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+        <span>Change Explorer Name or ICE Contact</span>
+      </button>
 
     </div>
   </section>

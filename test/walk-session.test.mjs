@@ -161,3 +161,33 @@ test("walk-history: findPartySpread & getNextTurnPrompt", () => {
   );
   assert.match(prompt, /J7.*Lily Lake/);
 });
+
+import {
+  loadSpotCounts,
+  incrementSpotCount,
+  getTrailStats,
+  getMilestoneMessage,
+} from "../public/js/walk-history.js";
+
+test("walk-history: spot counts, trail stats and milestone messages", () => {
+  const store = memoryStore();
+  assert.deepEqual(loadSpotCounts(store), {});
+  assert.equal(incrementSpotCount("waterfall-bench-deck", store), 1);
+  assert.equal(incrementSpotCount("waterfall-bench-deck", store), 2);
+  assert.equal(loadSpotCounts(store)["waterfall-bench-deck"], 2);
+
+  const stats = getTrailStats([
+    { trailName: "5km Waterfall Loop", km: 5 },
+    { trailName: "5km Waterfall Loop", km: 5 },
+    { trailName: "10km Caves Trail", km: 10 },
+  ]);
+  assert.equal(stats.totalWalks, 3);
+  assert.equal(stats.totalKm, 20);
+  assert.equal(stats.trails[0].name, "5km Waterfall Loop");
+  assert.equal(stats.trails[0].count, 2);
+
+  assert.match(getMilestoneMessage({ weeklyWalks: 20, totalWalks: 20 }), /20 walks this week/);
+  assert.match(getMilestoneMessage({ weeklyWalks: 2, totalWalks: 1 }), /First walk/);
+  assert.match(getMilestoneMessage({ weeklyWalks: 2, totalWalks: 6, trailName: "5km Waterfall Loop", trailCount: 5 }), /5x on 5km Waterfall Loop/);
+  assert.equal(getMilestoneMessage({ weeklyWalks: 2, totalWalks: 4, trailName: "5km Waterfall Loop", trailCount: 2 }), null);
+});

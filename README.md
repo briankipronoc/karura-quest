@@ -10,7 +10,8 @@
 - **Honest stamps.** Your Explorer's Passport starts at **0 / 7**. A stamp unlocks only when you walk up to that landmark. You can't earn them by tapping the map from your sofa.
 - **Walk tracking.** Tap **Start walk** and the bottom card shows **time, distance (km), steps, pace (min/km)** and an **estimated heart rate**. Pause and resume any time; tap **Finish** for your summary card. Stats only count while a walk is running, and screen wake-lock keeps tracking alive while you walk.
 - **Turn-by-turn prompts & haptics.** When navigating to a junction, see the next landmark ahead and feel a gentle buzz when you arrive or unlock a stamp.
-- **Walk history & weekly totals.** Finished walks are saved on your phone in **Passport → Your recent walks** with weekly km and walk count.
+- **Auto-login on your phone.** Lock your explorer name with the padlock once, and next time you open the app on the same device it welcomes you straight into the map.
+- **Walk history, trail counts & milestones.** Finished walks are saved on your phone in **Passport → Your recent walks** with weekly km, how many times you've done each trail, and celebratory milestone messages (like hitting 5, 10, or 20 walks!).
 - **Big Text & Sunlight modes.** In **Passport**, toggle **Big text** for easier reading or **Sunlight mode** for high-contrast daylight visibility under bright sky.
 - **Your path drawn as you go.** A blue line shows the route you've actually walked this trip.
 - **Trail map.** The 5 km Waterfall, 10 km Run, 15 km Loop and 12 km Bike trails, plus 5 hidden *Panya* shortcuts and the **Secret 2nd Waterfall (J15)**. One row of colour-coded chips filters them.

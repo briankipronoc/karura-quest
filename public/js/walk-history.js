@@ -4,6 +4,7 @@
  */
 
 export const WALK_HISTORY_KEY = "kq:walk_history:v1";
+export const SPOT_COUNTS_KEY = "kq:spot_counts:v1";
 
 /**
  * Load saved walks from localStorage (most recent first).
@@ -145,3 +146,78 @@ export function getNextTurnPrompt(routePoints, playerPos, markers = [], metersPe
   }
   return `Continue ${endDistM >= 1000 ? `${(endDistM / 1000).toFixed(2)} km` : `${Math.round(endDistM / 10) * 10} m`} along trail`;
 }
+
+/**
+ * Load per-landmark visit counts ({ [poiId]: count }).
+ * @param {{ getItem: (k:string)=>string|null }} [store]
+ */
+export function loadSpotCounts(store = globalThis.localStorage) {
+  try {
+    const raw = store?.getItem(SPOT_COUNTS_KEY);
+    if (!raw) return {};
+    const obj = JSON.parse(raw);
+    return obj && typeof obj === "object" ? obj : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Increment visit count for a landmark and return the new count.
+ * @param {string} poiId
+ * @param {{ getItem: (k:string)=>string|null, setItem: (k:string, v:string)=>void }} [store]
+ */
+export function incrementSpotCount(poiId, store = globalThis.localStorage) {
+  if (!poiId) return 0;
+  const counts = loadSpotCounts(store);
+  const next = (Number(counts[poiId]) || 0) + 1;
+  counts[poiId] = next;
+  try {
+    store?.setItem(SPOT_COUNTS_KEY, JSON.stringify(counts));
+  } catch {
+    /* ignore */
+  }
+  return next;
+}
+
+/**
+ * Aggregate how many times each trail has been completed + total stats.
+ * @param {Array<{ trailName?: string, km?: number }>} history
+ */
+export function getTrailStats(history = []) {
+  const byTrail = new Map();
+  let totalKm = 0;
+  for (const w of history) {
+    const name = String(w?.trailName || "Karura Trail");
+    totalKm += Number(w?.km) || 0;
+    byTrail.set(name, (byTrail.get(name) || 0) + 1);
+  }
+  const trails = [...byTrail.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count);
+  return {
+    totalWalks: history.length,
+    totalKm: Math.round(totalKm * 100) / 100,
+    trails,
+  };
+}
+
+/**
+ * Return a warm milestone congratulation message if the walker hit a notable number.
+ * @param {{ weeklyWalks: number, totalWalks: number, trailName?: string, trailCount?: number }} stats
+ * @returns {string|null}
+ */
+export function getMilestoneMessage({ weeklyWalks = 0, totalWalks = 0, trailName = "", trailCount = 0 } = {}) {
+  if (weeklyWalks === 20) return "🎉 20 walks this week! Unstoppable Karura legend!";
+  if (weeklyWalks === 10) return "🔥 10 walks this week — incredible consistency!";
+  if (weeklyWalks === 5) return "🌿 5 walks this week! You're owning the forest!";
+  if (totalWalks === 50) return "🏆 50 walks logged on Karura Quest!";
+  if (totalWalks === 20) return "🏅 20 walks logged! True Karura regular.";
+  if (totalWalks === 10) return "🌟 10th walk complete! You know these trails well.";
+  if (totalWalks === 1) return "🌲 First walk in the books! Welcome to Karura Quest.";
+  if (trailCount === 5 || trailCount === 10 || trailCount === 20) {
+    return `✨ ${trailCount}x on ${trailName} — you know every bend!`;
+  }
+  return null;
+}
+

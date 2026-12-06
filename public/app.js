@@ -33,6 +33,10 @@ import {
   getWeeklyTotals,
   findPartySpread,
   getNextTurnPrompt,
+  loadSpotCounts,
+  incrementSpotCount,
+  getTrailStats,
+  getMilestoneMessage,
 } from "./js/walk-history.js";
 import {
   startCamera,
@@ -2228,6 +2232,7 @@ function initPoiSheetEvents(mapController) {
     }
     if (!alreadyVisited) {
       AppState.visitedPois.add(poi.id);
+      incrementSpotCount(poi.id);
       awardXp(100);
       unlockBadgeForPoi(poi.id);
       savePersistedProgress();
@@ -2400,6 +2405,7 @@ function initForestCanvas() {
     syncUserBadgesAndProfileDOM(`${dist <= 1 ? "At" : "Near"} ${marker.name} (J${marker.junctionNumber})`);
     if (isLive() && dist <= UNLOCK_TILES && !AppState.visitedPois.has(marker.id)) {
       AppState.visitedPois.add(marker.id);
+      incrementSpotCount(marker.id);
       unlockBadgeForPoi(marker.id);
       savePersistedProgress();
       overlayDirty = true;
@@ -3259,6 +3265,37 @@ function initForestCanvas() {
 
       drawTagFx(now);
       ctx.restore();
+
+      // Cartographic scale bar & North arrow (screen-space, bottom-left clear of walk card)
+      const pxPerMeter = (camera.zoom * TILE) / METERS_PER_TILE;
+      const targetBarM = [1000, 500, 250, 100, 50].find((m) => m * pxPerMeter <= 96) || 50;
+      const barPx = Math.round(targetBarM * pxPerMeter);
+      const barX = 14;
+      const barY = Math.max(132, viewH - 228);
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 20, 13, 0.72)";
+      ctx.beginPath();
+      ctx.roundRect(barX - 6, barY - 18, barPx + 36, 26, 8);
+      ctx.fill();
+      ctx.strokeStyle = "#e9d8a6";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(barX, barY);
+      ctx.lineTo(barX + barPx, barY);
+      ctx.moveTo(barX, barY - 4);
+      ctx.lineTo(barX, barY + 2);
+      ctx.moveTo(barX + barPx, barY - 4);
+      ctx.lineTo(barX + barPx, barY + 2);
+      ctx.stroke();
+      ctx.fillStyle = "#e9d8a6";
+      ctx.font = "700 10px 'Space Mono', monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(targetBarM >= 1000 ? "1 km" : `${targetBarM} m`, barX + barPx + 6, barY - 3);
+      ctx.fillStyle = "#a7f3d0";
+      ctx.font = "800 9px 'Space Mono', monospace";
+      ctx.fillText("N ↑", barX, barY - 10);
+      ctx.restore();
     }
 
     requestAnimationFrame(renderFrame);
@@ -3468,17 +3505,33 @@ function initForestCanvas() {
   document.getElementById("confirm-finish-btn")?.addEventListener("click", () => {
     const sum = AppState.walkSession.end();
     releaseWakeLock();
-    saveFinishedWalk({
-      trailName: getActiveTrailName(),
+    const trailName = getActiveTrailName();
+    const updated = saveFinishedWalk({
+      trailName,
       km: Number(getWalkedKm()),
       steps: getEffectiveSteps(),
       minutes: Math.max(1, Math.round((sum?.elapsedMs || 60000) / 60000)),
+    });
+    const weekly = getWeeklyTotals(updated);
+    const stats = getTrailStats(updated);
+    const thisTrailCount = stats.trails.find((t) => t.name === trailName)?.count || 1;
+    const milestone = getMilestoneMessage({
+      weeklyWalks: weekly.walks,
+      totalWalks: stats.totalWalks,
+      trailName,
+      trailCount: thisTrailCount,
     });
     renderWalkHistoryUI();
     renderWalkDock();
     closeFinishModal();
     navigateTo("badges");
-    showToast("Walk saved to your Passport!");
+    if (milestone) {
+      playForestChime(880);
+      vibratePulse([80, 40, 120]);
+      showToast(milestone);
+    } else {
+      showToast(`Walk saved! ${trailName} (${thisTrailCount}× completed)`);
+    }
   });
 
   function resetToGateA() {
@@ -4643,9 +4696,20 @@ function initGuide() {
 function renderWalkHistoryUI() {
   const listEl = document.getElementById("walkHistoryList");
   const weekEl = document.getElementById("weeklyTotalsBar");
+  const countsEl = document.getElementById("trailCountsList");
   const history = loadWalkHistory();
   const weekly = getWeeklyTotals(history);
+  const stats = getTrailStats(history);
   if (weekEl) weekEl.textContent = `This week: ${weekly.km.toFixed(1)} km · ${weekly.walks} walks`;
+  if (countsEl) {
+    countsEl.replaceChildren();
+    stats.trails.slice(0, 5).forEach((t) => {
+      const chip = document.createElement("span");
+      chip.className = "shrink-0 px-2.5 py-1 rounded-full bg-[#0a140d] text-[#e9d8a6] font-mono text-[10px] font-bold";
+      chip.textContent = `${t.name} · ${t.count}×`;
+      countsEl.appendChild(chip);
+    });
+  }
   if (!listEl) return;
   listEl.replaceChildren();
   if (history.length === 0) {
@@ -4692,6 +4756,9 @@ function initDisplayPreferences() {
   };
   apply("kq:large_text", "kq-large-text", "toggleBigTextBtn");
   apply("kq:sunlight", "kq-sunlight", "toggleSunlightBtn");
+  document.getElementById("switchProfileBtn")?.addEventListener("click", () => {
+    navigateTo("splash");
+  });
 }
 
 function initGpsCalibrator() {
@@ -4790,9 +4857,16 @@ function bootSpa() {
   safeRun(() => initRangerDeskView(mapController));
   safeRun(() => initBadgesView());
 
-  if (window.location.pathname === "/ranger" || new URLSearchParams(window.location.search).get("view") === "ranger") {
+  const params = new URLSearchParams(window.location.search);
+  if (window.location.pathname === "/ranger" || params.get("view") === "ranger") {
     navigateTo("ranger");
     return;
+  }
+
+  // Returning explorer with a saved locked profile: go straight to the map automatically!
+  if (AppState.profileLocked && params.get("splash") !== "1" && !params.get("room")) {
+    navigateTo("map");
+    showToast(`Welcome back, ${AppState.user.name}!`);
   }
 
   const urlRoom = new URLSearchParams(window.location.search).get("room");
