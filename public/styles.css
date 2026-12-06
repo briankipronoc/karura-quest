@@ -196,13 +196,17 @@ dialog.kq-native-dialog > div {
   }
 }
 
-/* Intro Splash Screen Fade */
+/* Intro Splash Screen Swipe-Up & Fade */
 .intro-splash-overlay {
-  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+.intro-splash-overlay.is-dragging {
+  transition: none;
 }
 .intro-splash-overlay.is-fading {
   opacity: 0;
-  transform: scale(1.03);
+  transform: translateY(-28%);
   pointer-events: none;
 }
 

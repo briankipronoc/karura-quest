@@ -52,24 +52,28 @@
 <body class="bg-[#0a140d] text-[#ecfdf5] font-body antialiased selection:bg-[#2d9d5c] selection:text-[#0a140d] overflow-x-hidden min-h-[100dvh] flex flex-col">
 
   <!-- GLOBAL TOAST NOTIFICATION PILL -->
-  <div id="toastPill" role="status" aria-live="polite" class="fixed top-4 left-1/2 -translate-x-1/2 z-[90] px-4 py-2.5 rounded-full bg-[#132216] text-[#e9d8a6] font-heading font-bold text-xs shadow-2xl pointer-events-none opacity-0 transition-opacity duration-300 flex items-center gap-2 whitespace-nowrap">
-    <span class="w-2 h-2 rounded-full bg-[#2d9d5c]"></span>
-    <span id="toastMsg">Ready for Karura Forest!</span>
+  <div id="toastPill" role="status" aria-live="polite" style="top: max(calc(env(safe-area-inset-top, 0px) + 0.6rem), 0.85rem);" class="fixed left-1/2 -translate-x-1/2 z-[90] max-w-[calc(100vw-1.5rem)] px-3.5 py-2.5 rounded-2xl bg-[#101d13]/95 backdrop-blur-xl border border-[#e9d8a6]/15 text-[#ecfdf5] font-heading font-bold text-xs shadow-2xl pointer-events-none opacity-0 transition-all duration-300 flex items-center gap-2.5">
+    <span id="toastDot" class="w-2 h-2 rounded-full bg-[#2d9d5c] shrink-0"></span>
+    <span id="toastMsg" class="leading-snug">Ready for Karura Forest!</span>
+    <button id="toastActionBtn" type="button" hidden class="shrink-0 px-2.5 py-1 rounded-xl bg-[#e9d8a6] text-[#0a140d] font-heading font-black text-[11px] pointer-events-auto">Try</button>
   </div>
 
   <!-- =========================================================================
-       INTRO SPLASH OVERLAY (#introSplashOverlay) — fades smoothly after ~1.6s
+       INTRO SPLASH OVERLAY (#introSplashOverlay) — swipe up or tap to enter
        ========================================================================= -->
-  <div id="introSplashOverlay" role="status" aria-label="Loading Karura Quest" class="intro-splash-overlay fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-b from-[#0f2416] via-[#0a140d] to-[#070f09] px-6 text-center cursor-pointer">
-    <div class="w-24 h-24 rounded-[2rem] bg-[#132216] border border-[#2d9d5c]/40 flex items-center justify-center shadow-[0_20px_60px_rgba(45,157,92,0.28)] mb-5 animate-pulse">
-      <span class="text-5xl" aria-hidden="true">🌲</span>
+  <div id="introSplashOverlay" role="status" aria-label="Welcome to Karura Quest" class="intro-splash-overlay fixed inset-0 z-[100] flex flex-col items-center justify-between py-12 px-6 text-center cursor-pointer touch-none select-none bg-gradient-to-b from-[#0f2416] via-[#0a140d] to-[#070f09]">
+    <div aria-hidden="true"></div>
+    <div class="flex flex-col items-center">
+      <div class="w-24 h-24 rounded-[2rem] bg-[#132216] border border-[#2d9d5c]/30 flex items-center justify-center shadow-[0_18px_48px_rgba(0,0,0,0.5)] mb-5">
+        <span class="text-5xl" aria-hidden="true">🌲</span>
+      </div>
+      <h1 class="font-heading font-black text-3xl tracking-tight text-[#ecfdf5]">Karura Quest</h1>
+      <p class="font-body font-bold text-sm text-[#a7f3d0] mt-1.5">Nairobi's Forest Trail Companion</p>
     </div>
-    <h1 class="font-heading font-black text-3xl tracking-tight text-[#ecfdf5]">Karura Quest</h1>
-    <p class="font-body font-bold text-sm text-[#a7f3d0] mt-1.5">Nairobi's Forest Trail Companion</p>
-    <div class="mt-7 w-36 h-1.5 rounded-full bg-[#132216] overflow-hidden">
-      <div class="h-full w-2/3 rounded-full bg-gradient-to-r from-[#2d9d5c] to-[#f59e0b] animate-pulse"></div>
+    <div class="flex flex-col items-center gap-1.5 pb-safe">
+      <span class="material-symbols-outlined text-[24px] text-[#e9d8a6] animate-bounce" aria-hidden="true">keyboard_arrow_up</span>
+      <span class="font-mono text-[11px] text-[#e9d8a6]/90 tracking-wider uppercase">Swipe up or tap</span>
     </div>
-    <span class="mt-3 font-mono text-[10px] text-[#9ab8a4]/70 tracking-wider uppercase">Tap to continue</span>
   </div>
 
   <!-- =========================================================================

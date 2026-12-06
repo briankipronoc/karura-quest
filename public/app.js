@@ -630,18 +630,45 @@ const FALLBACK_MAP_DATA = {
 // 2. TOAST, SOUND, DISTANCE/ETA, EAT SUNSET LOGIC & M-PESA CALCULATOR
 // ============================================================================
 let toastTimer = null;
-export function showToast(message) {
+let _toastActionHandler = null;
+export function showToast(message, { tone = "leaf", actionLabel = "", onAction = null, durationMs } = {}) {
   const pill = document.getElementById("toastPill");
   const text = document.getElementById("toastMsg");
+  const dot = document.getElementById("toastDot");
+  const actionBtn = document.getElementById("toastActionBtn");
   if (!pill || !text) return;
   text.textContent = message;
+  if (dot) {
+    dot.style.backgroundColor = tone === "danger" ? "#ef4444" : tone === "amber" ? "#f59e0b" : "#2d9d5c";
+  }
+  if (actionBtn) {
+    if (_toastActionHandler) {
+      actionBtn.removeEventListener("click", _toastActionHandler);
+      _toastActionHandler = null;
+    }
+    if (actionLabel && typeof onAction === "function") {
+      actionBtn.textContent = actionLabel;
+      actionBtn.hidden = false;
+      _toastActionHandler = () => {
+        actionBtn.hidden = true;
+        pill.classList.remove("opacity-100");
+        pill.classList.add("opacity-0");
+        onAction();
+      };
+      actionBtn.addEventListener("click", _toastActionHandler, { once: true });
+    } else {
+      actionBtn.hidden = true;
+    }
+  }
   pill.classList.remove("opacity-0");
   pill.classList.add("opacity-100");
   clearTimeout(toastTimer);
+  const ms = durationMs ?? (actionLabel ? 4500 : 2800);
   toastTimer = setTimeout(() => {
     pill.classList.remove("opacity-100");
     pill.classList.add("opacity-0");
-  }, 2400);
+    if (actionBtn) actionBtn.hidden = true;
+  }, ms);
 }
 
 function playForestChime(freq = 587.33) {
@@ -2292,14 +2319,29 @@ function initPoiSheetEvents(mapController) {
     if (!poi) return;
     const alreadyVisited = AppState.visitedPois.has(poi.id);
     if (!alreadyVisited && !isLive()) {
-      showToast("Stamps unlock when you're at the spot in Karura.");
+      showToast("Stamps unlock when you're physically at the spot in Karura.", {
+        tone: "amber",
+        actionLabel: "Try Demo",
+        onAction: () => {
+          const url = new URL(window.location.href);
+          url.searchParams.set("demo", "1");
+          window.location.href = url.toString();
+        },
+      });
       return;
     }
     if (!alreadyVisited && !DEMO_MODE && poi.position) {
       const me = mapController.getPlayerTile();
       const away = Math.hypot(poi.position.x + 0.5 - me.x, poi.position.y + 0.5 - me.y) * METERS_PER_TILE;
       if (away > 250) {
-        showToast(`Walk to ${poi.name} to check in. You're about ${Math.round(away / 10) * 10} m away.`);
+        showToast(`Walk to ${poi.name} to check in (${Math.round(away / 10) * 10} m away).`, {
+          tone: "amber",
+          actionLabel: "Route",
+          onAction: () => {
+            closePoiSheet();
+            mapController.startJunctionNavigation(poi);
+          },
+        });
         return;
       }
     }
@@ -4394,11 +4436,19 @@ function initWalkDock(mapController) {
     } else {
       if (!isLive()) {
         AppState.ensureGps?.();
-        showToast(
+        const msg =
           AppState.presence === "denied"
-            ? "Turn on location to track a walk."
-            : "You'll be able to start once you're in Karura.",
-        );
+            ? "Location is off. Allow it in settings to track a walk."
+            : "You're in Preview — walks start when you're inside Karura.";
+        showToast(msg, {
+          tone: AppState.presence === "denied" ? "danger" : "amber",
+          actionLabel: "Try Demo",
+          onAction: () => {
+            const url = new URL(window.location.href);
+            url.searchParams.set("demo", "1");
+            window.location.href = url.toString();
+          },
+        });
         return;
       }
       startStepTracking().then((ok) => {
@@ -4734,16 +4784,55 @@ function initIntroSplash() {
   const overlay = document.getElementById("introSplashOverlay");
   if (!overlay) return;
   let dismissed = false;
+  let startY = null;
+  let deltaY = 0;
+
   const dismiss = () => {
     if (dismissed) return;
     dismissed = true;
+    overlay.classList.remove("is-dragging");
+    overlay.style.transform = "";
+    overlay.style.opacity = "";
     overlay.classList.add("is-fading");
     window.setTimeout(() => {
       overlay.hidden = true;
-    }, 560);
+    }, 460);
   };
-  overlay.addEventListener("click", dismiss, { once: true });
-  window.setTimeout(dismiss, 1700);
+
+  overlay.addEventListener("pointerdown", (e) => {
+    if (dismissed) return;
+    startY = e.clientY;
+    deltaY = 0;
+    overlay.classList.add("is-dragging");
+  });
+
+  overlay.addEventListener("pointermove", (e) => {
+    if (dismissed || startY === null) return;
+    deltaY = Math.min(0, e.clientY - startY);
+    overlay.style.transform = `translateY(${deltaY}px)`;
+    overlay.style.opacity = String(Math.max(0.25, 1 + deltaY / 260));
+    if (deltaY <= -70) {
+      startY = null;
+      dismiss();
+    }
+  });
+
+  const endSwipe = () => {
+    if (dismissed || startY === null) return;
+    const dy = deltaY;
+    startY = null;
+    overlay.classList.remove("is-dragging");
+    if (dy <= -40 || Math.abs(dy) < 8) {
+      dismiss();
+    } else {
+      overlay.style.transform = "";
+      overlay.style.opacity = "";
+    }
+  };
+
+  overlay.addEventListener("pointerup", endSwipe);
+  overlay.addEventListener("pointercancel", endSwipe);
+  window.setTimeout(dismiss, 2400);
 }
 
 // ----------------------------------------------------------------------------
