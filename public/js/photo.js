@@ -194,8 +194,11 @@ export async function renderPhotoWithOverlay(source, meta = {}, maxWidth = 1080)
 
   ctx.textAlign = "right";
   ctx.fillStyle = "#e9d8a6";
-  ctx.font = `800 ${26 * u}px Nunito, system-ui, sans-serif`;
-  ctx.fillText("Karura Explorer · #KaruraQuest", W - pad, H - pad - 10 * u);
+  ctx.font = `800 ${25 * u}px Nunito, system-ui, sans-serif`;
+  ctx.fillText("Karura Quest · #KaruraQuest", W - pad, H - pad - 34 * u);
+  ctx.fillStyle = "#a7f3d0";
+  ctx.font = `700 ${21 * u}px "Space Mono", ui-monospace, monospace`;
+  ctx.fillText("Free trail map → karura-quest.onrender.com", W - pad, H - pad - 4 * u);
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("JPEG export failed"))), "image/jpeg", 0.92),

@@ -117,3 +117,47 @@ test("trail-utils: wildlife emoji and recommender", () => {
   assert.ok(recommendKaruraRoute().name, "defaults still return a trail");
 });
 
+
+import {
+  loadWalkHistory,
+  saveFinishedWalk,
+  getWeeklyTotals,
+  findPartySpread,
+  getNextTurnPrompt,
+} from "../public/js/walk-history.js";
+
+test("walk-history: saves completed walks and computes weekly totals", () => {
+  const store = memoryStore();
+  assert.deepEqual(loadWalkHistory(store), []);
+
+  // Tiny <30m accidental walk is ignored
+  saveFinishedWalk({ trailName: "Tiny", km: 0.01, steps: 10, minutes: 1 }, store);
+  assert.equal(loadWalkHistory(store).length, 0);
+
+  const now = Date.now();
+  saveFinishedWalk({ trailName: "5km Waterfall", km: 5.12, steps: 6700, minutes: 62, dateIso: new Date(now - 3600_000).toISOString() }, store);
+  saveFinishedWalk({ trailName: "Old Walk", km: 10, steps: 13000, minutes: 120, dateIso: new Date(now - 10 * 86400_000).toISOString() }, store);
+
+  const list = loadWalkHistory(store);
+  assert.equal(list.length, 2);
+
+  const weekly = getWeeklyTotals(list, now);
+  assert.equal(weekly.walks, 1);
+  assert.equal(weekly.km, 5.12);
+  assert.equal(weekly.steps, 6700);
+});
+
+test("walk-history: findPartySpread & getNextTurnPrompt", () => {
+  const spread = findPartySpread({ x: 4, y: 18 }, [{ id: "p1", name: "Kamau", x: 10, y: 18 }], 95);
+  assert.equal(spread.count, 2);
+  assert.equal(spread.farthestBehind?.name, "Kamau");
+  assert.ok(spread.farthestBehind.distM > 500);
+
+  const prompt = getNextTurnPrompt(
+    [{ x: 4.5, y: 18.5 }, { x: 8.5, y: 14.5 }, { x: 14.5, y: 9.5 }],
+    { x: 4.5, y: 18.5 },
+    [{ junctionNumber: 7, name: "Lily Lake", position: { x: 8, y: 14 } }],
+    95,
+  );
+  assert.match(prompt, /J7.*Lily Lake/);
+});

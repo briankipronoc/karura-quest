@@ -777,3 +777,45 @@ input, select, textarea { accent-color: var(--kq-leaf); }
 @media (prefers-reduced-motion: reduce) {
   .presence-chip[data-state="inside"] .presence-dot { animation: none; }
 }
+
+/* ============================================================================
+   ACCESSIBILITY: BIG TEXT MODE & BRIGHT SUNLIGHT MODE
+   ============================================================================ */
+html.kq-large-text {
+  font-size: 18px;
+}
+
+html.kq-sunlight {
+  --kq-surface: #f4efe2;
+  --kq-surface-card: #fffdf7;
+  --kq-surface-tile: #e9e2ce;
+  --kq-text: #0f2416;
+  --kq-text-muted: #3d5945;
+  --kq-glass: rgba(255, 253, 247, 0.94);
+  --kq-line: rgba(15, 36, 22, 0.14);
+}
+html.kq-sunlight body,
+html.kq-sunlight .spa-view {
+  background-color: var(--kq-surface) !important;
+  color: var(--kq-text) !important;
+}
+html.kq-sunlight #bottom-nav {
+  background-color: rgba(255, 253, 247, 0.96) !important;
+}
+html.kq-sunlight .bg-\[\#132216\],
+html.kq-sunlight .bg-\[\#0a140d\] {
+  background-color: var(--kq-surface-card) !important;
+  color: var(--kq-text) !important;
+}
+html.kq-sunlight .text-\[\#ecfdf5\],
+html.kq-sunlight .text-\[\#e9d8a6\],
+html.kq-sunlight .text-\[\#a7f3d0\] {
+  color: var(--kq-text) !important;
+}
+html.kq-sunlight .text-\[\#9ab8a4\] {
+  color: var(--kq-text-muted) !important;
+}
+html.kq-sunlight .route-chip-active {
+  background: #0f2416 !important;
+  color: #fffdf7 !important;
+}

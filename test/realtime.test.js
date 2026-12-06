@@ -22,7 +22,13 @@ async function harness(t) {
     await once(c, "connect");
     return c;
   };
-  t.after(async () => { clients.forEach((c) => c.close()); await rt.close(); });
+  t.after(async () => {
+    clients.forEach((c) => {
+      try { c.disconnect(); c.close(); } catch {}
+    });
+    server.closeAllConnections?.();
+    await Promise.race([rt.close(), wait(400)]);
+  });
   return { rt, client };
 }
 
@@ -44,7 +50,7 @@ test("two players: create, join by code, move, leave", async (t) => {
 
   const moved = once(a, "peer:pos");
   b.emit("pos", { x: 7, y: 17, mode: "cyclist" });
-  assert.deepEqual(await moved, { id: b.id, x: 7, y: 17, mode: "cyclist" });
+  assert.deepEqual(await moved, { id: b.id, x: 7, y: 17, mode: "cyclist", it: false });
 
   // Garbage is dropped, not relayed.
   let bad = 0;

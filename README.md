@@ -8,11 +8,14 @@
 
 - **Knows when you're really there.** At home the app is in **Preview**: plan routes, check fees, read notes. Once your GPS puts you inside Karura the top chip turns green (**In Karura**) and your dot follows you on the trail.
 - **Honest stamps.** Your Explorer's Passport starts at **0 / 7**. A stamp unlocks only when you walk up to that landmark. You can't earn them by tapping the map from your sofa.
-- **Walk tracking.** Tap **Start walk** and the bottom card shows **time, distance (km), steps, pace (min/km)** and an **estimated heart rate**. Pause and resume any time; tap **Finish** for your summary card. Stats only count while a walk is running.
+- **Walk tracking.** Tap **Start walk** and the bottom card shows **time, distance (km), steps, pace (min/km)** and an **estimated heart rate**. Pause and resume any time; tap **Finish** for your summary card. Stats only count while a walk is running, and screen wake-lock keeps tracking alive while you walk.
+- **Turn-by-turn prompts & haptics.** When navigating to a junction, see the next landmark ahead and feel a gentle buzz when you arrive or unlock a stamp.
+- **Walk history & weekly totals.** Finished walks are saved on your phone in **Passport → Your recent walks** with weekly km and walk count.
+- **Big Text & Sunlight modes.** In **Passport**, toggle **Big text** for easier reading or **Sunlight mode** for high-contrast daylight visibility under bright sky.
 - **Your path drawn as you go.** A blue line shows the route you've actually walked this trip.
 - **Trail map.** The 5 km Waterfall, 10 km Run, 15 km Loop and 12 km Bike trails, plus 5 hidden *Panya* shortcuts and the **Secret 2nd Waterfall (J15)**. One row of colour-coded chips filters them.
 - **Pick a trail.** Answer 3 quick questions (who, vibe, time) and the best route is highlighted.
-- **Walk together.** Share a 4-letter code in **Party**. Everyone sees each other on the map, plus each person's distance, steps and whether they're walking right now.
+- **Walk together.** Share a 4-letter code in **Party**. Everyone sees each other on the map, plus each person's distance, steps, whether they're walking right now, a **Find everyone** zoom button, and a distance alert if someone falls >400 m behind.
 - **Notes for the next walker.** Tag wildlife (🐒 🦌 🦅) or hazards (⚠️), tap quick conditions (Muddy, Clear, Fallen tree…), and post. In the forest the note is pinned to the junction you're standing at. Offline notes wait in your pack and send when signal returns.
 - **Safety.** Save an emergency (ICE) number that never leaves your phone. The red button gives you Call ICE and a route to the nearest exit gate. A sunset banner warns you before the 6:00 PM closing.
 - **Gate fees and bike hire.** Work out your KFS entry total before you get to the gate.
