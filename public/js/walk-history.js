@@ -221,3 +221,33 @@ export function getMilestoneMessage({ weeklyWalks = 0, totalWalks = 0, trailName
   return null;
 }
 
+/**
+ * Build a valid GPX 1.1 XML string from walked tile points for Strava / Garmin export.
+ * @param {{ trailName?: string, points?: Array<{x:number,y:number}>, bbox: {north:number,south:number,west:number,east:number}, gridW?: number, gridH?: number, dateIso?: string }} opts
+ */
+export function buildWalkGpx({
+  trailName = "Karura Trail",
+  points = [],
+  bbox,
+  gridW = 32,
+  gridH = 22,
+  dateIso = new Date().toISOString(),
+} = {}) {
+  const safeName = String(trailName).replace(/[<>&]/g, "");
+  const trkpts = (points || [])
+    .filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y))
+    .map((p) => {
+      const lng = bbox.west + (p.x / gridW) * (bbox.east - bbox.west);
+      const lat = bbox.north - (p.y / gridH) * (bbox.north - bbox.south);
+      return `      <trkpt lat="${lat.toFixed(6)}" lon="${lng.toFixed(6)}"></trkpt>`;
+    })
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Karura Quest" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>${safeName}</name><time>${dateIso}</time></metadata>
+  <trk><name>${safeName}</name><trkseg>
+${trkpts}
+  </trkseg></trk>
+</gpx>`;
+}
+

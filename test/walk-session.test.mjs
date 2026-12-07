@@ -213,3 +213,16 @@ test("trail-utils: estimates calories and filters GPS elevation jitter", () => {
   assert.deepEqual(computeElevationGain(1650, 1658), { gain: 8, anchor: 1658 });
   assert.deepEqual(computeElevationGain(1658, 1653), { gain: 0, anchor: 1653 });
 });
+
+import { buildWalkGpx } from "../public/js/walk-history.js";
+
+test("walk-history: builds valid GPX XML from walked tile points", () => {
+  const gpx = buildWalkGpx({
+    trailName: "5km Waterfall",
+    points: [{ x: 4.5, y: 18.5 }, { x: 15, y: 9 }],
+    bbox: { north: -1.2303, south: -1.2528, west: 36.8093, east: 36.852 },
+  });
+  assert.match(gpx, /<gpx version="1\.1"/);
+  assert.match(gpx, /<name>5km Waterfall<\/name>/);
+  assert.match(gpx, /<trkpt lat="-1\.\d+" lon="36\.\d+"/);
+});

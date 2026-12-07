@@ -9,7 +9,7 @@
  *      (`karura-offline-sync`) or when notified via `postMessage({ type: "FLUSH_OFFLINE_QUEUE" })`.
  */
 
-const CACHE_VERSION = "karura-quest-v21";
+const CACHE_VERSION = "karura-quest-v22";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const API_CACHE = `${CACHE_VERSION}-api`;
 

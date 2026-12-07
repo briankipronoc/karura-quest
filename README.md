@@ -14,7 +14,9 @@
 - **Live active explorers counter.** See the real number of people currently using the app (and how many are physically inside Karura right now).
 - **Auto-login on your phone.** Lock your explorer name with the padlock once, and next time you open the app on the same device it welcomes you straight into the map.
 - **Walk history, trail counts & milestones.** Finished walks are saved on your phone in **Passport → Your recent walks** with weekly km, how many times you've done each trail, and celebratory milestone messages (like hitting 5, 10, or 20 walks!).
-- **Big Text & Sunlight modes.** In **Passport**, toggle **Big text** for easier reading or **Sunlight mode** for high-contrast daylight visibility under bright sky.
+- **Automatic Light / Dark Theme:** Automatically matches your phone's system light or dark theme, and you can switch anytime in **Passport** along with **Big text** and **Voice cues**.
+- **Rich Trail Map:** Shows the Karura & Ruaka rivers, Junction 12 contour rings, perimeter road labels, live hazard highlights, a live compass heading cone, long-press custom pins (`📌`), and tap-any-trail highlighting.
+- **GPX Route Export:** Download your finished walk as a `.gpx` file from **Finish → GPX** to upload to Strava or Garmin.
 - **Your path drawn as you go.** A blue line shows the route you've actually walked this trip.
 - **Trail map.** The 5 km Waterfall, 10 km Run, 15 km Loop and 12 km Bike trails, plus 5 hidden *Panya* shortcuts and the **Secret 2nd Waterfall (J15)**. One row of colour-coded chips filters them.
 - **Pick a trail.** Answer 3 quick questions (who, vibe, time) and the best route is highlighted.

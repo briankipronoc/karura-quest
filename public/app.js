@@ -12,7 +12,7 @@
  */
 
 import { getSession, rename, avatarFor, saveProfile, clearSavedProfile } from "./js/session.js";
-import { GRID_W, GRID_H, TILE, T, ICONS } from "./js/config.js";
+import { GRID_W, GRID_H, TILE, T, ICONS, GPS_BBOX } from "./js/config.js";
 import { idx, buildGrid } from "./js/world.js";
 import { METERS_PER_TILE, buildNetwork, snapToNetwork, routeBetween, createPath } from "./js/vector-nav.js";
 import { createStepCounter, haversineMeters, metersToSteps } from "./js/steps.js";
@@ -41,6 +41,7 @@ import {
   incrementSpotCount,
   getTrailStats,
   getMilestoneMessage,
+  buildWalkGpx,
 } from "./js/walk-history.js";
 import {
   startCamera,
@@ -158,6 +159,9 @@ const AppState = {
   estimatedBpm: null,
   elevationGainM: 0,
   _lastAltitudeM: null,
+  voiceCuesEnabled: false,
+  customPin: null,
+  compassDeg: null,
   answeredTrivia: new Set(),
   badgeFilter: "all",
   badges: [
@@ -294,7 +298,21 @@ function setActivityMode(mode, { manual = true, silent = false } = {}) {
       ? "activity-pill mode-pill-active rounded-2xl py-2.5 px-2 text-center font-heading font-black text-xs"
       : "activity-pill mode-pill-inactive rounded-2xl py-2.5 px-2 text-center font-heading font-black text-xs";
   });
-  if (!silent) showToast(`${meta.emoji} Switched to ${meta.label} mode`);
+  const routeByActivity = {
+    hiker: "all",
+    runner: "route-10km-blue",
+    cyclist: "route-cycling-red",
+  };
+  AppState.setMapRouteFilter?.(routeByActivity[valid] || "all", false);
+  if (!silent) {
+    const hint =
+      valid === "cyclist"
+        ? "Showing 12 km Cycling Track"
+        : valid === "runner"
+          ? "Showing 10 km Running Loop"
+          : "Showing all walking trails & Panya shortcuts";
+    showToast(`${meta.emoji} ${meta.label} mode · ${hint}`);
+  }
 }
 
 function setPresence(next) {
@@ -755,7 +773,7 @@ function getActiveTrailName() {
 export function computeRouteMetrics(stepCount) {
   const meters = Math.max(0, stepCount * METERS_PER_TILE);
   const km = meters / 1000;
-  const minutes = Math.max(1, Math.round((km / WALK_SPEED_KMH) * 60));
+  const minutes = Math.max(1, Math.round((km / getActivitySpeedKmh()) * 60));
   const distLabel = meters < 1000 ? `${Math.round(meters)} m` : `${km.toFixed(2)} km`;
   return { meters, km, minutes, distLabel };
 }
@@ -882,6 +900,25 @@ document.addEventListener("visibilitychange", () => {
 
 function vibratePulse(pattern = [70, 40, 70]) {
   try { navigator.vibrate?.(pattern); } catch {}
+}
+
+function speakCue(text) {
+  if (!AppState.voiceCuesEnabled || !text) return;
+  try {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 1.02;
+      u.volume = 0.85;
+      window.speechSynthesis.speak(u);
+    }
+  } catch {}
+}
+
+function getActivitySpeedKmh() {
+  if (AppState.activityMode === "cyclist") return 16;
+  if (AppState.activityMode === "runner") return 9;
+  return WALK_SPEED_KMH;
 }
 
 export function renderFinisherPostcard() {
@@ -1515,13 +1552,7 @@ function initSplashAndSession() {
   });
 
   // Strict Privacy: Emergency Contact (ICE) saved strictly to localStorage (never sent to backend)
-  const iceInput = document.getElementById("icePhoneInput");
-  if (iceInput) {
-    iceInput.value = getLocalIcePhone();
-    iceInput.addEventListener("input", () => {
-      setLocalIcePhone(iceInput.value);
-    });
-  }
+
 
   let diceAngle = 0;
   document.getElementById("rerollNameBtn")?.addEventListener("click", () => {
@@ -2525,6 +2556,7 @@ function initForestCanvas() {
       savePersistedProgress();
       overlayDirty = true;
       vibratePulse([70, 40, 70]);
+      speakCue(`You reached ${marker.name}`);
       showToast(`Reached ${marker.name} (J${marker.junctionNumber})`);
       notifyPoiUnlocked(marker);
     }
@@ -2555,6 +2587,7 @@ function initForestCanvas() {
       showToast(`🏁 Arrived at ${target.name} (J${target.junctionNumber})!`);
       playForestChime(880);
       vibratePulse([90, 50, 90]);
+      speakCue(`Arrived at ${target.name}`);
       AppState.navTarget = null;
       AppState.navRoute = null;
       if (banner) banner.hidden = true;
@@ -2623,7 +2656,8 @@ function initForestCanvas() {
   // ------------------------------------------------------------------------
   function handleGpsFix(pos) {
     try {
-      const { latitude, longitude, accuracy, speed, altitude } = pos.coords;
+      const { latitude, longitude, accuracy, speed, altitude, heading } = pos.coords;
+      if (Number.isFinite(heading)) AppState.compassDeg = heading;
       if (AppState.walkSession.state === "active" && Number.isFinite(altitude)) {
         const res = computeElevationGain(AppState._lastAltitudeM, altitude);
         AppState._lastAltitudeM = res.anchor;
@@ -2725,6 +2759,10 @@ function initForestCanvas() {
   }
   AppState.ensureGps = ensureGps;
   AppState.getNearestMarker = () => nearestMarker().marker;
+  AppState.rebakeMapTheme = () => {
+    bakeTerrain();
+    overlayDirty = true;
+  };
 
   // ------------------------------------------------------------------------
   // Tag mode + collision effects
@@ -2804,11 +2842,17 @@ function initForestCanvas() {
     const c = prepLayer(terrainLayer);
     const g = AppState.grid;
     const data = AppState.mapData || FALLBACK_MAP_DATA;
+    const isLight = document.documentElement.classList.contains("kq-sunlight");
 
-    // Matte deep forest topographic base (no harsh neon bokeh)
+    // Topographic base (adapts cleanly to Dark Forest or Daylight Paper Map)
     const bg = c.createRadialGradient(WorldW * 0.5, WorldH * 0.5, 60, WorldW * 0.5, WorldH * 0.5, WorldW * 0.8);
-    bg.addColorStop(0, "#112416");
-    bg.addColorStop(1, "#09130c");
+    if (isLight) {
+      bg.addColorStop(0, "#f5f0e2");
+      bg.addColorStop(1, "#e7dfd0");
+    } else {
+      bg.addColorStop(0, "#112416");
+      bg.addColorStop(1, "#09130c");
+    }
     c.fillStyle = bg;
     c.fillRect(0, 0, WorldW, WorldH);
 
@@ -2821,12 +2865,12 @@ function initForestCanvas() {
           const cx = x * TILE + TILE / 2 + (pseudo(seed) - 0.5) * 12;
           const cy = y * TILE + TILE / 2 + (pseudo(seed + 1) - 0.5) * 12;
           const r = 11 + pseudo(seed + 2) * 6;
-          c.fillStyle = "rgba(25, 58, 34, 0.34)";
+          c.fillStyle = isLight ? "rgba(45, 157, 92, 0.11)" : "rgba(25, 58, 34, 0.34)";
           c.beginPath();
           c.arc(cx, cy, r, 0, Math.PI * 2);
           c.fill();
         } else if (t === T.GRASS && pseudo(seed + 5) > 0.85) {
-          c.fillStyle = "rgba(167, 243, 208, 0.035)";
+          c.fillStyle = isLight ? "rgba(15, 36, 22, 0.04)" : "rgba(167, 243, 208, 0.035)";
           c.beginPath();
           c.arc(x * TILE + TILE / 2, y * TILE + TILE / 2, 8 + pseudo(seed) * 5, 0, Math.PI * 2);
           c.fill();
@@ -2834,7 +2878,14 @@ function initForestCanvas() {
       }
     }
 
-    // Muted river & lake water channel
+    // Karura & Ruaka River ribbons + Lily Lake shimmer
+    c.save();
+    c.strokeStyle = isLight ? "rgba(56, 189, 248, 0.42)" : "rgba(28, 122, 140, 0.36)";
+    c.lineWidth = 10;
+    strokeSmooth(c, [{ x: 3, y: 12 }, { x: 8, y: 11 }, { x: 13, y: 9 }, { x: 15, y: 8 }, { x: 19, y: 9 }, { x: 25, y: 10 }]);
+    strokeSmooth(c, [{ x: 15, y: 3 }, { x: 16, y: 6 }, { x: 20, y: 7 }, { x: 24, y: 6 }]);
+    c.restore();
+
     for (let y = 0; y < GRID_H; y++) {
       for (let x = 0; x < GRID_W; x++) {
         const t = g[idx(x, y)];
@@ -2842,8 +2893,7 @@ function initForestCanvas() {
         const cx = x * TILE + TILE / 2;
         const cy = y * TILE + TILE / 2;
         const grad = c.createRadialGradient(cx, cy, 2, cx, cy, TILE * 0.82);
-        grad.addColorStop(0, "rgba(28, 108, 122, 0.48)");
-        grad.addColorStop(0.65, "rgba(16, 72, 84, 0.32)");
+        grad.addColorStop(0, isLight ? "rgba(56, 189, 248, 0.35)" : "rgba(28, 108, 122, 0.48)");
         grad.addColorStop(1, "rgba(10, 40, 48, 0)");
         c.fillStyle = grad;
         c.beginPath();
@@ -2852,9 +2902,31 @@ function initForestCanvas() {
       }
     }
 
-    // Crisp dark transit bed casing underneath trail vectors (verbose sector text stripped)
+    // Subtle elevation contour rings around Junction 12 valley climb
+    const [j12x, j12y] = tileCentre({ x: 13, y: 9 });
+    c.save();
+    c.strokeStyle = isLight ? "rgba(122, 92, 27, 0.16)" : "rgba(233, 216, 166, 0.08)";
+    c.lineWidth = 1;
+    for (const r of [28, 46, 66]) {
+      c.beginPath();
+      c.ellipse(j12x, j12y, r * 1.25, r * 0.85, -0.25, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.restore();
+
+    // Subtle perimeter road labels for instant spatial orientation
+    c.save();
+    c.font = "800 10px 'Space Mono', monospace";
+    c.fillStyle = isLight ? "rgba(15, 36, 22, 0.32)" : "rgba(233, 216, 166, 0.22)";
+    c.textAlign = "center";
+    c.fillText("LIMURU RD", tileCentre({ x: 5, y: 20 })[0], tileCentre({ x: 5, y: 20 })[1] + 10);
+    c.fillText("KIAMBU RD", tileCentre({ x: 28, y: 12 })[0], tileCentre({ x: 28, y: 12 })[1] + 18);
+    c.fillText("SIGIRIA / PEPONI", tileCentre({ x: 4, y: 5 })[0], tileCentre({ x: 4, y: 5 })[1]);
+    c.restore();
+
+    // Crisp transit bed casing underneath trail vectors
     const routes = data.routes || [];
-    c.strokeStyle = "rgba(6, 13, 9, 0.92)";
+    c.strokeStyle = isLight ? "rgba(15, 36, 22, 0.22)" : "rgba(6, 13, 9, 0.92)";
     c.lineWidth = 10;
     routes.forEach((r) => strokeSmooth(c, r.waypoints));
   }
@@ -2912,6 +2984,26 @@ function initForestCanvas() {
     }
 
     const markers = data.markers || [];
+
+    // Pass 0: Live Trail Conditions Layer (tint junctions with active hazards)
+    const hazardJunctions = new Set(
+      AppState.trailNotes
+        .filter((n) => !n.resolved && (n.isCritique || String(n.text || "").includes("⚠️") || /fallen tree|muddy/i.test(n.text || "")))
+        .map((n) => n.junctionId),
+    );
+    for (const m of markers) {
+      if (!hazardJunctions.has(m.id)) continue;
+      const [hx, hy] = tileCentre(m.position);
+      c.save();
+      c.strokeStyle = "rgba(239, 68, 68, 0.65)";
+      c.fillStyle = "rgba(239, 68, 68, 0.14)";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(hx, hy, 22, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
 
     // Pass 1: Crisp circular transit nodes with icon
     for (const m of markers) {
@@ -2987,11 +3079,12 @@ function initForestCanvas() {
       const px = cx + layout.dx;
       const py = cy + layout.dy;
 
+      const isLightMap = document.documentElement.classList.contains("kq-sunlight");
       c.save();
-      c.shadowColor = "rgba(0, 0, 0, 0.72)";
+      c.shadowColor = isLightMap ? "rgba(15, 36, 22, 0.18)" : "rgba(0, 0, 0, 0.72)";
       c.shadowBlur = 6;
-      c.fillStyle = "rgba(10, 20, 13, 0.92)";
-      c.strokeStyle = visited ? "rgba(45, 157, 92, 0.85)" : "rgba(233, 216, 166, 0.45)";
+      c.fillStyle = isLightMap ? "rgba(255, 253, 247, 0.94)" : "rgba(10, 20, 13, 0.92)";
+      c.strokeStyle = visited ? "rgba(45, 157, 92, 0.9)" : isLightMap ? "rgba(15, 36, 22, 0.28)" : "rgba(233, 216, 166, 0.45)";
       c.lineWidth = 1.15;
       c.beginPath();
       c.roundRect(px - tw / 2, py - pillH / 2, tw, pillH, 9.5);
@@ -2999,7 +3092,7 @@ function initForestCanvas() {
       c.stroke();
       c.restore();
 
-      c.fillStyle = visited ? "#a7f3d0" : "#e9d8a6";
+      c.fillStyle = isLightMap ? (visited ? "#1b683b" : "#0f2416") : (visited ? "#a7f3d0" : "#e9d8a6");
       c.textAlign = "center";
       c.textBaseline = "middle";
       c.fillText(layout.text, px, py + 0.5);
@@ -3365,6 +3458,17 @@ function initForestCanvas() {
         ctx.beginPath();
         ctx.arc(gx, gy, acc, 0, Math.PI * 2);
         ctx.fill();
+        if (Number.isFinite(AppState.compassDeg)) {
+          const rad = ((AppState.compassDeg - 90) * Math.PI) / 180;
+          ctx.save();
+          ctx.fillStyle = "rgba(59, 156, 255, 0.25)";
+          ctx.beginPath();
+          ctx.moveTo(gx, gy);
+          ctx.arc(gx, gy, 32, rad - 0.38, rad + 0.38);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
         ctx.fillStyle = "#3b9cff";
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 3;
@@ -3372,6 +3476,17 @@ function initForestCanvas() {
         ctx.arc(gx, gy, 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+      }
+
+      if (AppState.customPin) {
+        const px = AppState.customPin.x * TILE;
+        const py = AppState.customPin.y * TILE;
+        ctx.save();
+        ctx.font = "20px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillText("📌", px, py);
+        ctx.restore();
       }
 
       if (AppState.roomCode) {
@@ -3442,6 +3557,8 @@ function initForestCanvas() {
   let didDrag = false;
   let initialPinchDist = null;
   let initialPinchZoom = 1;
+  let longPressTimer = null;
+  let didLongPress = false;
 
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture?.(e.pointerId);
@@ -3449,6 +3566,19 @@ function initForestCanvas() {
     if (activePointers.size === 1) {
       dragStart = { x: e.clientX, y: e.clientY, cx: camera.targetCx, cy: camera.targetCy };
       didDrag = false;
+      didLongPress = false;
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => {
+        if (!didDrag && activePointers.size === 1) {
+          didLongPress = true;
+          const { wx, wy } = screenToWorld(e.clientX, e.clientY);
+          if (wx >= 0 && wy >= 0 && wx < WorldW && wy < WorldH) {
+            AppState.customPin = { x: wx / TILE, y: wy / TILE };
+            vibratePulse([40]);
+            showToast("📌 Dropped custom pin here (tap pin to clear)");
+          }
+        }
+      }, 550);
     } else if (activePointers.size === 2) {
       const pts = [...activePointers.values()];
       initialPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -3476,6 +3606,7 @@ function initForestCanvas() {
       const dy = e.clientY - dragStart.y;
       if (didDrag || Math.hypot(dx, dy) > 7) {
         didDrag = true;
+        clearTimeout(longPressTimer);
         camera.followPlayer = false;
         camera.fullMapMode = false;
         camera.targetCx = dragStart.cx - dx / camera.zoom;
@@ -3486,10 +3617,11 @@ function initForestCanvas() {
   });
 
   const endPointer = (e) => {
+    clearTimeout(longPressTimer);
     activePointers.delete(e.pointerId);
     if (activePointers.size < 2) initialPinchDist = null;
 
-    if (!didDrag && dragStart && e.type === "pointerup") {
+    if (!didDrag && !didLongPress && dragStart && e.type === "pointerup") {
       const { sx, sy, wx, wy } = screenToWorld(e.clientX, e.clientY);
 
       const ripple = document.getElementById("tapRipple");
@@ -3506,10 +3638,33 @@ function initForestCanvas() {
         return Math.hypot(c.x * TILE - wx, c.y * TILE - wy) <= 24;
       });
 
-      if (hitMarker) {
+      if (AppState.customPin && Math.hypot(AppState.customPin.x * TILE - wx, AppState.customPin.y * TILE - wy) <= 24) {
+        AppState.customPin = null;
+        showToast("Cleared custom pin");
+      } else if (hitMarker) {
         openPoiSheet(hitMarker, { x: player.x, y: player.y });
       } else if (wx >= 0 && wy >= 0 && wx < WorldW && wy < WorldH) {
-        walkToPoint(wx / TILE, wy / TILE);
+        // Check if user tapped directly on a trail route first
+        const tx = wx / TILE;
+        const ty = wy / TILE;
+        const routes = (AppState.mapData || FALLBACK_MAP_DATA).routes || [];
+        let hitRoute = null;
+        let bestDist = 0.75;
+        for (const r of routes) {
+          for (const wp of r.waypoints || []) {
+            const d = Math.hypot(wp.x + 0.5 - tx, wp.y + 0.5 - ty);
+            if (d < bestDist) {
+              bestDist = d;
+              hitRoute = r;
+            }
+          }
+        }
+        if (hitRoute && isLive() && !DEMO_MODE) {
+          setActiveRouteFilter(hitRoute.id, false);
+          showToast(`${hitRoute.name} (${hitRoute.distanceKm || ""} km) highlighted`);
+        } else {
+          walkToPoint(tx, ty);
+        }
       }
     }
     if (activePointers.size === 0) dragStart = null;
@@ -3698,6 +3853,7 @@ function initForestCanvas() {
   resizeCanvas();
   requestAnimationFrame(renderFrame);
 
+  AppState.setMapRouteFilter = setActiveRouteFilter;
   return {
     getPlayerTile: () => ({ x: player.x, y: player.y }),
     startJunctionNavigation,
@@ -4920,21 +5076,81 @@ function renderWalkHistoryUI() {
 
 function initDisplayPreferences() {
   const root = document.documentElement;
-  const apply = (key, cls, btnId) => {
-    let on = false;
-    try { on = localStorage.getItem(key) === "1"; } catch {}
-    root.classList.toggle(cls, on);
-    const btn = document.getElementById(btnId);
-    if (btn) btn.setAttribute("aria-pressed", String(on));
-    btn?.addEventListener("click", () => {
-      const next = !root.classList.contains(cls);
-      root.classList.toggle(cls, next);
-      btn.setAttribute("aria-pressed", String(next));
-      try { localStorage.setItem(key, next ? "1" : "0"); } catch {}
-    });
+
+  // Big text toggle
+  let bigOn = false;
+  try { bigOn = localStorage.getItem("kq:large_text") === "1"; } catch {}
+  root.classList.toggle("kq-large-text", bigOn);
+  const bigBtn = document.getElementById("toggleBigTextBtn");
+  if (bigBtn) bigBtn.setAttribute("aria-pressed", String(bigOn));
+  bigBtn?.addEventListener("click", () => {
+    const next = !root.classList.contains("kq-large-text");
+    root.classList.toggle("kq-large-text", next);
+    bigBtn.setAttribute("aria-pressed", String(next));
+    try { localStorage.setItem("kq:large_text", next ? "1" : "0"); } catch {}
+  });
+
+  // Theme: automatically follow system light/dark unless the user picks manually
+  const mq = window.matchMedia?.("(prefers-color-scheme: light)");
+  const lightBtn = document.getElementById("toggleSunlightBtn");
+  const lightLbl = document.getElementById("themeToggleLabel");
+  const applyTheme = () => {
+    let pref = "auto";
+    try { pref = localStorage.getItem("kq:theme") || "auto"; } catch {}
+    const isLight = pref === "light" || (pref === "auto" && Boolean(mq?.matches));
+    root.classList.toggle("kq-sunlight", isLight);
+    if (lightBtn) lightBtn.setAttribute("aria-pressed", String(isLight));
+    if (lightLbl) lightLbl.textContent = pref === "auto" ? (isLight ? "Light (Auto)" : "Dark (Auto)") : isLight ? "Light mode" : "Dark mode";
+    AppState.rebakeMapTheme?.();
   };
-  apply("kq:large_text", "kq-large-text", "toggleBigTextBtn");
-  apply("kq:sunlight", "kq-sunlight", "toggleSunlightBtn");
+  applyTheme();
+  mq?.addEventListener?.("change", applyTheme);
+  lightBtn?.addEventListener("click", () => {
+    const currentlyLight = root.classList.contains("kq-sunlight");
+    const nextPref = currentlyLight ? "dark" : "light";
+    try { localStorage.setItem("kq:theme", nextPref); } catch {}
+    applyTheme();
+  });
+
+  // Voice cues toggle
+  const voiceBtn = document.getElementById("toggleVoiceBtn");
+  try { AppState.voiceCuesEnabled = localStorage.getItem("kq:voice_cues") === "1"; } catch {}
+  if (voiceBtn) voiceBtn.setAttribute("aria-pressed", String(AppState.voiceCuesEnabled));
+  voiceBtn?.addEventListener("click", () => {
+    AppState.voiceCuesEnabled = !AppState.voiceCuesEnabled;
+    voiceBtn.setAttribute("aria-pressed", String(AppState.voiceCuesEnabled));
+    try { localStorage.setItem("kq:voice_cues", AppState.voiceCuesEnabled ? "1" : "0"); } catch {}
+    if (AppState.voiceCuesEnabled) speakCue("Voice trail cues enabled");
+    showToast(AppState.voiceCuesEnabled ? "Voice cues on" : "Voice cues off");
+  });
+
+  // Compass orientation listener (best-effort)
+  window.addEventListener("deviceorientation", (e) => {
+    const h = typeof e.webkitCompassHeading === "number" ? e.webkitCompassHeading : typeof e.alpha === "number" ? 360 - e.alpha : null;
+    if (Number.isFinite(h)) AppState.compassDeg = h;
+  }, { passive: true });
+
+  // GPX export
+  document.getElementById("exportGpxBtn")?.addEventListener("click", () => {
+    const gpx = buildWalkGpx({
+      trailName: getActiveTrailName(),
+      points: AppState.walkHistory,
+      bbox: GPS_BBOX,
+      gridW: GRID_W,
+      gridH: GRID_H,
+    });
+    const blob = new Blob([gpx], { type: "application/gpx+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `karura-walk-${new Date().toISOString().slice(0, 10)}.gpx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
+    showToast("Downloaded GPX route file!");
+  });
+
   document.getElementById("switchProfileBtn")?.addEventListener("click", () => {
     navigateTo("splash");
   });
@@ -5040,6 +5256,7 @@ function bootSpa() {
   safeRun(() => initDisplayPreferences());
   safeRun(() => initGpsCalibrator());
   safeRun(() => renderWalkHistoryUI());
+  safeRun(() => AppState.rebakeMapTheme?.());
   safeRun(() => initSocketAndPartyLobby(mapController));
   safeRun(() => initJournalAndOfflineSync(mapController));
   safeRun(() => initRangerDeskView(mapController));

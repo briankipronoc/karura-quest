@@ -792,11 +792,15 @@ html.kq-large-text {
 html.kq-sunlight {
   --kq-surface: #f4efe2;
   --kq-surface-card: #fffdf7;
-  --kq-surface-tile: #e9e2ce;
+  --kq-surface-tile: #e6dfd0;
   --kq-text: #0f2416;
   --kq-text-muted: #3d5945;
+  --kq-sand: #7a5c1b;
+  --kq-mint: #1b683b;
   --kq-glass: rgba(255, 253, 247, 0.94);
   --kq-line: rgba(15, 36, 22, 0.14);
+  --kq-shadow-soft: 0 8px 24px rgba(15, 36, 22, 0.08);
+  --kq-shadow-sheet: 0 18px 48px rgba(15, 36, 22, 0.22);
 }
 html.kq-sunlight body,
 html.kq-sunlight .spa-view {
@@ -805,19 +809,66 @@ html.kq-sunlight .spa-view {
 }
 html.kq-sunlight #bottom-nav {
   background-color: rgba(255, 253, 247, 0.96) !important;
+  border-top-color: rgba(15, 36, 22, 0.12) !important;
 }
 html.kq-sunlight .bg-\[\#132216\],
-html.kq-sunlight .bg-\[\#0a140d\] {
-  background-color: var(--kq-surface-card) !important;
-  color: var(--kq-text) !important;
+html.kq-sunlight .bg-\[\#132216\]\/95,
+html.kq-sunlight .bg-\[\#192d1e\] {
+  background-color: #fffdf7 !important;
+  color: #0f2416 !important;
+  border: 1px solid rgba(15, 36, 22, 0.1);
+}
+html.kq-sunlight .bg-\[\#0a140d\],
+html.kq-sunlight .bg-\[\#0a140d\]\/80,
+html.kq-sunlight .bg-\[\#0a140d\]\/95 {
+  background-color: #ebe4d3 !important;
+  color: #0f2416 !important;
+}
+html.kq-sunlight .walk-card {
+  background: rgba(255, 253, 247, 0.95);
+  box-shadow: 0 10px 28px rgba(15, 36, 22, 0.14);
+}
+html.kq-sunlight .walk-stats,
+html.kq-sunlight .guide-step {
+  background: rgba(15, 36, 22, 0.06);
+}
+html.kq-sunlight .kq-btn-ghost {
+  background: rgba(15, 36, 22, 0.07);
+  color: #0f2416;
+}
+html.kq-sunlight .kq-sheet,
+html.kq-sunlight .kq-dialog-card,
+html.kq-sunlight dialog.kq-native-dialog > div {
+  background-color: #fffdf7 !important;
+  color: #0f2416 !important;
+}
+html.kq-sunlight .passport-cover-card {
+  background: linear-gradient(155deg, #214e31 0%, #173823 100%) !important;
+}
+html.kq-sunlight .passport-stamp-locked {
+  background-color: #fffdf7 !important;
+  border: 1.5px dashed rgba(15, 36, 22, 0.25) !important;
 }
 html.kq-sunlight .text-\[\#ecfdf5\],
 html.kq-sunlight .text-\[\#e9d8a6\],
 html.kq-sunlight .text-\[\#a7f3d0\] {
-  color: var(--kq-text) !important;
+  color: #0f2416 !important;
+}
+html.kq-sunlight .passport-cover-card .text-\[\#e9d8a6\],
+html.kq-sunlight .passport-cover-card .text-\[\#e9d8a6\]\/80 {
+  color: #e9d8a6 !important;
 }
 html.kq-sunlight .text-\[\#9ab8a4\] {
-  color: var(--kq-text-muted) !important;
+  color: #3d5945 !important;
+}
+html.kq-sunlight #toastPill {
+  background-color: #fffdf7 !important;
+  color: #0f2416 !important;
+  border-color: rgba(15, 36, 22, 0.15) !important;
+}
+html.kq-sunlight input.code-tile {
+  background-color: #ebe4d3 !important;
+  color: #0f2416 !important;
 }
 html.kq-sunlight .route-chip-active {
   background: #0f2416 !important;
