@@ -238,6 +238,19 @@ const AppState = {
       unlocked: false,
     },
     {
+      id: "sigiria-ridge",
+      title: "Sigiria Ridge",
+      desc: "Reach Sigiria Gate (J32)",
+      lore: "Crossed the western forest boundary overlooking Peponi Road and the Sigiria valley.",
+      perk: "Checkpoint JCT-32",
+      xpLabel: "+200 XP",
+      icon: "🌲",
+      category: "trails",
+      progressText: "Visit J32 on map",
+      unlocked: false,
+      unlockedAt: null,
+    },
+    {
       id: "trail-party",
       title: "Group Walk",
       desc: "Join a 4-letter group room",
@@ -248,6 +261,7 @@ const AppState = {
       category: "social",
       progressText: "Join a room code",
       unlocked: false,
+      unlockedAt: null,
     },
   ],
 };
@@ -341,10 +355,12 @@ function loadPersistedProgress() {
       saved.visitedPois.forEach((id) => AppState.visitedPois.add(id));
     }
     if (Array.isArray(saved.unlockedBadges)) {
+      const dates = saved.badgeDates && typeof saved.badgeDates === "object" ? saved.badgeDates : {};
       saved.unlockedBadges.forEach((bid) => {
         const b = AppState.badges.find((x) => x.id === bid);
         if (b) {
           b.unlocked = true;
+          b.unlockedAt = dates[bid] || b.unlockedAt || null;
           b.progressText = "Completed";
         }
       });
@@ -363,6 +379,9 @@ function savePersistedProgress() {
         level: AppState.user.level,
         visitedPois: [...AppState.visitedPois],
         unlockedBadges: AppState.badges.filter((b) => b.unlocked).map((b) => b.id),
+        badgeDates: Object.fromEntries(
+          AppState.badges.filter((b) => b.unlocked && b.unlockedAt).map((b) => [b.id, b.unlockedAt]),
+        ),
       }),
     );
   } catch {}
@@ -924,9 +943,15 @@ function getActivitySpeedKmh() {
 export function renderFinisherPostcard() {
   const canvas = document.getElementById("finisherCardCanvas");
   if (!canvas) return null;
+  const W = 600;
+  const H = 380;
+  const scale = 2;
+  if (canvas.width !== W * scale || canvas.height !== H * scale) {
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+  }
   const ctx = canvas.getContext("2d");
-  const W = canvas.width;
-  const H = canvas.height;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
   // Deep Forest Canvas Backdrop
   ctx.fillStyle = "#0a140d";
@@ -1007,7 +1032,21 @@ export function renderFinisherPostcard() {
     ctx.fill();
   }
 
-  // Top-Left Polaroid Pill Tag: "Karura Explorer"
+  // Start & End markers on walked path
+  if (AppState.walkHistory.length > 1) {
+    const startPt = AppState.walkHistory[0];
+    const endPt = AppState.walkHistory[AppState.walkHistory.length - 1];
+    ctx.fillStyle = "#2d9d5c";
+    ctx.beginPath();
+    ctx.arc(wellX + startPt.x * scaleX, wellY + startPt.y * scaleY, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(wellX + endPt.x * scaleX, wellY + endPt.y * scaleY, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Top-Left Polaroid Pill Tag: Activity + Explorer
   ctx.fillStyle = "rgba(19, 34, 22, 0.92)";
   ctx.strokeStyle = "#2d9d5c";
   ctx.lineWidth = 1.5;
@@ -1020,7 +1059,7 @@ export function renderFinisherPostcard() {
   ctx.font = "800 12px 'Nunito', sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText("🌲 Karura Explorer", wellX + 24, wellY + 26);
+  const aMeta = ACTIVITY_META[AppState.activityMode] || ACTIVITY_META.hiker; ctx.fillText(`${aMeta.emoji} ${aMeta.label} · Karura`, wellX + 24, wellY + 26);
 
   // Top-Right Trail Loop Tag
   const trailLabel = getActiveTrailName();
@@ -1217,9 +1256,7 @@ function preselectNearestJunction() {
 function setActiveNavTab(activeKey) {
   document.querySelectorAll("#bottom-nav .nav-tab").forEach((btn) => {
     const isMatch = btn.getAttribute("data-nav") === activeKey;
-    btn.classList.toggle("text-[#f59e0b]", isMatch);
-    btn.classList.toggle("font-bold", isMatch);
-    btn.classList.toggle("text-[#a7f3d0]/75", !isMatch);
+    btn.classList.toggle("nav-tab-active", isMatch);
     if (isMatch) btn.setAttribute("aria-current", "page");
     else btn.removeAttribute("aria-current");
   });
@@ -1970,6 +2007,7 @@ function initSocketAndPartyLobby(mapController) {
     const socialBadge = AppState.badges.find((b) => b.id === "trail-party");
     if (socialBadge && !socialBadge.unlocked) {
       socialBadge.unlocked = true;
+      socialBadge.unlockedAt = new Date().toISOString();
       socialBadge.progressText = `Room ${clean}`;
       awardXp(150);
       renderBadgesGrid();
@@ -2256,12 +2294,14 @@ function unlockBadgeForPoi(poiId) {
     "secret-second-waterfall": { id: "secret-waterfall-finder", text: "JCT-15 Discovered", xp: 250 },
     "mau-mau-caves": { id: "mau-mau-caves", text: "JCT-16 Visited", xp: 250 },
     "monkey-spotting-grove": { id: "colobus-guard", text: "JCT-10 Visited", xp: 150 },
+    "sigiria-gate": { id: "sigiria-ridge", text: "JCT-32 Visited", xp: 200 },
   };
   const entry = map[poiId];
   if (!entry) return;
   const b = AppState.badges.find((x) => x.id === entry.id);
   if (b && !b.unlocked) {
     b.unlocked = true;
+    b.unlockedAt = new Date().toISOString();
     b.progressText = entry.text;
     awardXp(entry.xp);
   }
@@ -2886,21 +2926,15 @@ function initForestCanvas() {
     strokeSmooth(c, [{ x: 15, y: 3 }, { x: 16, y: 6 }, { x: 20, y: 7 }, { x: 24, y: 6 }]);
     c.restore();
 
-    for (let y = 0; y < GRID_H; y++) {
-      for (let x = 0; x < GRID_W; x++) {
-        const t = g[idx(x, y)];
-        if (t !== T.WATER && t !== T.BRIDGE) continue;
-        const cx = x * TILE + TILE / 2;
-        const cy = y * TILE + TILE / 2;
-        const grad = c.createRadialGradient(cx, cy, 2, cx, cy, TILE * 0.82);
-        grad.addColorStop(0, isLight ? "rgba(56, 189, 248, 0.35)" : "rgba(28, 108, 122, 0.48)");
-        grad.addColorStop(1, "rgba(10, 40, 48, 0)");
-        c.fillStyle = grad;
-        c.beginPath();
-        c.arc(cx, cy, TILE * 0.82, 0, Math.PI * 2);
-        c.fill();
-      }
-    }
+    // Lily Lake gentle pond highlight at J7
+    const [lx, ly] = tileCentre({ x: 8, y: 14 });
+    const lakeGrad = c.createRadialGradient(lx, ly, 4, lx, ly, TILE * 1.1);
+    lakeGrad.addColorStop(0, isLight ? "rgba(56, 189, 248, 0.28)" : "rgba(28, 108, 122, 0.36)");
+    lakeGrad.addColorStop(1, "rgba(10, 40, 48, 0)");
+    c.fillStyle = lakeGrad;
+    c.beginPath();
+    c.arc(lx, ly, TILE * 1.1, 0, Math.PI * 2);
+    c.fill();
 
     // Subtle elevation contour rings around Junction 12 valley climb
     const [j12x, j12y] = tileCentre({ x: 13, y: 9 });
@@ -3159,8 +3193,10 @@ function initForestCanvas() {
 
   // "Cover" zoom: the map always fills the screen, so it can never be zoomed out
   // smaller than the physical screen bounds.
-  const coverZoom = () => Math.max(viewW / WorldW, viewH / WorldH);
-  const computeFitZoom = () => Math.max(camera.minZoom, coverZoom());
+  // Contain-fit inside the safe map area (leaving room for top filter bar and bottom walk card)
+  const containZoom = () => Math.max(0.38, Math.min((viewW - 28) / WorldW, Math.max(240, viewH - 245) / WorldH));
+  const computeFitZoom = () => containZoom();
+  const fitCenterY = () => WorldH / 2 + 26 / Math.max(0.4, computeFitZoom());
 
   function clampCamera() {
     camera.targetZoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, camera.targetZoom));
@@ -3185,11 +3221,11 @@ function initForestCanvas() {
     canvas.width = Math.round(viewW * dpr);
     canvas.height = Math.round(viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    camera.minZoom = coverZoom();
+    camera.minZoom = Math.min(0.45, containZoom() * 0.85);
     if (camera.fullMapMode) {
       camera.targetZoom = computeFitZoom();
       camera.targetCx = WorldW / 2;
-      camera.targetCy = WorldH / 2;
+      camera.targetCy = fitCenterY();
     }
     clampCamera();
   }
@@ -3217,7 +3253,7 @@ function initForestCanvas() {
       camera.followPlayer = false;
       camera.targetZoom = computeFitZoom();
       camera.targetCx = WorldW / 2;
-      camera.targetCy = WorldH / 2;
+      camera.targetCy = fitCenterY();
       showToast("Expanded full Karura Forest trail map");
     } else {
       focusOnPlayer(1.45);
@@ -3425,7 +3461,7 @@ function initForestCanvas() {
       camera.cx += (camera.targetCx - camera.cx) * 0.22;
       camera.cy += (camera.targetCy - camera.cy) * 0.22;
 
-      ctx.fillStyle = "#0a140d";
+      ctx.fillStyle = document.documentElement.classList.contains("kq-sunlight") ? "#e7dfd0" : "#09130c";
       ctx.fillRect(0, 0, viewW, viewH);
 
       ctx.save();
@@ -3725,9 +3761,9 @@ function initForestCanvas() {
       c.setAttribute("aria-pressed", String(active));
     });
     if (AppState.activeRouteFilter !== "all") {
-      camera.targetZoom = Math.max(camera.minZoom, computeFitZoom() * 1.08);
+      camera.targetZoom = computeFitZoom();
       camera.targetCx = WorldW / 2;
-      camera.targetCy = WorldH / 2;
+      camera.targetCy = fitCenterY();
       camera.followPlayer = false;
       camera.fullMapMode = true;
       updateFitMapBtnUI();
@@ -3774,6 +3810,15 @@ function initForestCanvas() {
   document.getElementById("finishTrailBtn")?.addEventListener("click", openFinishModal);
   document.getElementById("close-finish-modal-btn")?.addEventListener("click", closeFinishModal);
   document.getElementById("share-finisher-card-btn")?.addEventListener("click", downloadOrShareFinisherCard);
+  document.getElementById("copyShareLinkBtn")?.addEventListener("click", async () => {
+    const summary = `${AppState.user.name} just finished ${getActiveTrailName()} (${getWalkedKm()} km, ${getEffectiveSteps().toLocaleString()} steps) on Karura Quest! Try the free trail map: ${window.location.origin}`;
+    try {
+      await navigator.clipboard?.writeText(summary);
+      showToast("Walk link & summary copied! Paste to WhatsApp or Instagram.");
+    } catch {
+      showToast("Share link: " + window.location.origin);
+    }
+  });
 
   const finishModalEl = document.getElementById("finish-modal");
   const finishModalCard = document.getElementById("finish-modal-card");
@@ -4403,7 +4448,7 @@ function renderBadgesGrid() {
         <h3 class="font-heading text-sm font-black text-[#0a140d] mt-1 truncate w-full">${b.title}</h3>
         <p class="text-[11px] text-[#132216]/80 font-semibold truncate w-full">${b.desc}</p>
         <div class="mt-2.5 px-2.5 py-1 rounded-xl bg-[#2d9d5c] w-full text-[#06140b] text-[10px] font-mono font-bold">
-          ✓ ${b.progressText}
+          ✓ ${b.unlockedAt ? new Date(b.unlockedAt).toLocaleDateString("en-KE", { month: "short", day: "numeric", year: "numeric" }) : b.progressText}
         </div>
       `;
     } else {

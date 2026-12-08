@@ -299,15 +299,15 @@
       </div>
     </div>
 
-    <!-- WALK CARD: the one place for walk controls and stats -->
-    <div class="absolute left-0 right-0 z-30 px-3 pointer-events-none" style="bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px));">
+    <!-- WALK CARD: compact, breathable walk controls and stats -->
+    <div class="absolute left-0 right-0 z-30 px-3 pointer-events-none" style="bottom: calc(4.7rem + env(safe-area-inset-bottom, 0px));">
       <div class="walk-card pointer-events-auto max-w-md mx-auto">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <p id="walkDockHint" class="text-[12px] font-bold text-[#9ab8a4] truncate">Finding you…</p>
+            <p id="walkDockHint" class="text-[11px] font-bold text-[#9ab8a4] truncate">Finding you…</p>
             <span id="liveUsersText" class="shrink-0 font-mono text-[10px] font-bold text-[#a7f3d0] bg-[#0a140d]/80 px-2 py-0.5 rounded-full">🟢 1 online</span>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex items-center gap-1 shrink-0">
             <button id="activityModeCycleBtn" type="button" class="kq-btn kq-btn-ghost kq-btn-sm" title="Switch between Walking, Running, or Cycling">
               <span id="activityModeLabel">🥾 Walk</span>
             </button>
@@ -336,12 +336,12 @@
         </div>
 
         <div class="flex items-center gap-2">
-          <button id="walkPrimaryBtn" type="button" class="kq-btn kq-btn-leaf flex-1 h-12">
-            <span id="walkPrimaryIcon" class="material-symbols-outlined text-[20px]" aria-hidden="true">play_arrow</span>
+          <button id="walkPrimaryBtn" type="button" class="kq-btn kq-btn-leaf flex-1 h-10">
+            <span id="walkPrimaryIcon" class="material-symbols-outlined text-[19px]" aria-hidden="true">play_arrow</span>
             <span id="walkPrimaryLabel">Start walk</span>
           </button>
-          <button id="finishTrailBtn" type="button" hidden class="kq-btn kq-btn-amber h-12 px-5">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">flag</span>
+          <button id="finishTrailBtn" type="button" hidden class="kq-btn kq-btn-amber h-10 px-4">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">flag</span>
             <span>Finish</span>
           </button>
         </div>
@@ -554,7 +554,7 @@
           <div class="text-[9px] text-[#9ab8a4]">bpm (est.)</div>
         </div>
         <div>
-          <div id="finish-jct-val" class="font-mono text-[11px] font-bold text-[#2d9d5c]">0 / 7</div>
+          <div id="finish-jct-val" class="font-mono text-[11px] font-bold text-[#2d9d5c]">0 / 8</div>
           <div class="text-[9px] text-[#9ab8a4]">Stamps</div>
         </div>
       </div>
@@ -567,10 +567,16 @@
           <span class="material-symbols-outlined text-[22px]" aria-hidden="true">photo_camera</span>
           <span>Capture &amp; Share (Eco-Filter)</span>
         </button>
-        <button id="share-finisher-card-btn" type="button" class="btn-gummy btn-matte-sand touch-target-44 w-full py-3 px-4 rounded-2xl font-heading font-black text-sm flex items-center justify-center gap-2">
-          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">download</span>
-          <span>Share Stamp Card (PNG)</span>
-        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="share-finisher-card-btn" type="button" class="btn-gummy btn-matte-sand touch-target-44 py-2.5 px-3 rounded-2xl font-heading font-black text-xs flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">download</span>
+            <span>Share Card (PNG)</span>
+          </button>
+          <button id="copyShareLinkBtn" type="button" class="btn-gummy btn-matte-tile touch-target-44 py-2.5 px-3 rounded-2xl font-heading font-black text-xs text-[#e9d8a6] flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">link</span>
+            <span>Copy Walk Link</span>
+          </button>
+        </div>
         <div class="grid grid-cols-3 gap-2 pt-0.5">
           <button id="confirm-finish-btn" type="button" class="btn-gummy btn-matte-leaf touch-target-44 py-2.5 px-2 rounded-2xl font-heading font-black text-xs flex items-center justify-center gap-1">
             <span class="material-symbols-outlined text-[15px]" aria-hidden="true">task_alt</span>
@@ -954,7 +960,7 @@
             <div class="text-right">
               <div id="total-xp-text" class="font-mono text-sm font-bold text-[#1b683b]">0 XP</div>
               <div class="font-heading text-[11px] font-bold text-[#132216]/75">
-                <span id="unlocked-count-text">0 Collected</span> · <span id="remaining-count-text">7 To Go</span>
+                <span id="unlocked-count-text">0 Collected</span> · <span id="remaining-count-text">8 To Go</span>
               </div>
             </div>
           </div>
@@ -975,7 +981,7 @@
               <div class="text-[10px] text-[#e9d8a6]/80">Distance</div>
             </div>
             <div class="bg-[#132216] rounded-2xl py-2.5 px-1 text-[#ecfdf5]">
-              <div id="badges-synced-ratio" class="font-mono text-[#e9d8a6] font-bold text-xs">0 / 7</div>
+              <div id="badges-synced-ratio" class="font-mono text-[#e9d8a6] font-bold text-xs">0 / 8</div>
               <div class="text-[10px] text-[#a7f3d0]/80">Stamps</div>
             </div>
             <button id="bragToFriendsBtn" type="button" class="btn-gummy btn-matte-leaf rounded-2xl py-2 px-2 flex flex-col items-center justify-center">
@@ -1004,7 +1010,7 @@
         <div class="w-12 h-12 rounded-2xl bg-[#2d9d5c] text-[#06140b] flex items-center justify-center shrink-0 text-2xl shadow-md" aria-hidden="true">🎖️</div>
         <div class="min-w-0 flex-1">
           <h3 class="font-heading text-sm font-black text-[#0a140d] truncate">Wangari Maathai Seal</h3>
-          <p class="text-xs text-[#1b683b] font-bold truncate">Collect all 7 Karura passport stamps</p>
+          <p class="text-xs text-[#1b683b] font-bold truncate">Collect all 8 Karura passport stamps</p>
         </div>
         <span class="material-symbols-outlined text-[#1b683b] text-[22px]" aria-hidden="true">chevron_right</span>
       </div>
@@ -1256,31 +1262,27 @@
     </div>
   </div>
 
-  <!-- UNIFIED BOTTOM NAVIGATION BAR -->
-  <nav id="bottom-nav" hidden aria-label="Primary" class="fixed bottom-0 left-0 right-0 w-full z-40 pb-safe bg-[#0a140d]/95 backdrop-blur-2xl shadow-[0_-10px_30px_rgba(0,0,0,0.6)]">
-    <div class="flex items-center justify-around h-16 px-3 max-w-lg mx-auto">
-      <button type="button" data-nav="map" class="nav-tab btn-gummy touch-target-44 flex flex-col items-center justify-center min-w-[64px] min-h-[48px] h-12 text-[#f59e0b] font-bold transition-colors">
-        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">map</span>
-        <span class="font-heading text-[11px] mt-0.5">Map</span>
+  <!-- FLOATING PILL BOTTOM NAVIGATION BAR -->
+  <nav id="bottom-nav" hidden aria-label="Primary" style="bottom: max(calc(env(safe-area-inset-bottom, 0px) + 0.5rem), 0.7rem);" class="bottom-nav-pill fixed left-1/2 -translate-x-1/2 z-40">
+    <div class="flex items-center justify-around gap-1 px-1.5 py-1">
+      <button type="button" data-nav="map" class="nav-tab nav-tab-active">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">map</span>
+        <span class="font-heading text-[11px]">Map</span>
       </button>
-      <button type="button" data-nav="party" class="nav-tab btn-gummy touch-target-44 relative flex flex-col items-center justify-center min-w-[64px] min-h-[48px] h-12 text-[#a7f3d0]/75 hover:text-white transition-colors">
-        <div class="relative flex items-center justify-center">
-          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">groups</span>
-          <span id="nav-party-badge" hidden class="absolute -top-1 -right-3 px-1.5 py-0.2 rounded-full bg-[#2d9d5c] text-[#0a140d] font-mono text-[9px] font-bold leading-tight">2</span>
-        </div>
-        <span class="font-heading text-[11px] mt-0.5">Party</span>
+      <button type="button" data-nav="party" class="nav-tab relative">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">groups</span>
+        <span id="nav-party-badge" hidden class="absolute top-0.5 right-2 px-1 rounded-full bg-[#2d9d5c] text-[#04110a] font-mono text-[9px] font-bold leading-tight">2</span>
+        <span class="font-heading text-[11px]">Party</span>
       </button>
-      <button type="button" data-nav="journal" class="nav-tab btn-gummy touch-target-44 relative flex flex-col items-center justify-center min-w-[64px] min-h-[48px] h-12 text-[#a7f3d0]/75 hover:text-white transition-colors">
-        <div class="relative flex items-center justify-center">
-          <span id="nav-journal-icon" class="material-symbols-outlined text-[24px]" aria-hidden="true">menu_book</span>
-          <span id="nav-journal-dot" hidden class="journal-dot absolute -top-0.5 -right-2" aria-label="New check-in ready to log"></span>
-          <span id="nav-journal-sync-spinner" hidden class="material-symbols-outlined text-[14px] text-[#f59e0b] animate-spin absolute -top-1 -right-3" aria-hidden="true">sync</span>
-        </div>
-        <span class="font-heading text-[11px] mt-0.5">Log</span>
+      <button type="button" data-nav="journal" class="nav-tab relative">
+        <span id="nav-journal-icon" class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_book</span>
+        <span id="nav-journal-dot" hidden class="journal-dot absolute top-1 right-2.5" aria-label="New check-in ready to log"></span>
+        <span id="nav-journal-sync-spinner" hidden class="material-symbols-outlined text-[13px] text-[#f59e0b] animate-spin absolute top-1 right-2" aria-hidden="true">sync</span>
+        <span class="font-heading text-[11px]">Log</span>
       </button>
-      <button type="button" data-nav="badges" class="nav-tab btn-gummy touch-target-44 flex flex-col items-center justify-center min-w-[64px] min-h-[48px] h-12 text-[#a7f3d0]/75 hover:text-white transition-colors">
-        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">verified</span>
-        <span class="font-heading text-[11px] mt-0.5">Passport</span>
+      <button type="button" data-nav="badges" class="nav-tab">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">verified</span>
+        <span class="font-heading text-[11px]">Passport</span>
       </button>
     </div>
   </nav>
