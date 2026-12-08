@@ -368,14 +368,20 @@
 
     <div class="bg-[#0a140d] rounded-3xl p-4 flex flex-col items-center gap-3">
       <div id="codeTileGroup" role="group" aria-label="4-letter room code">
-        <input aria-label="Code letter 1" autocorrect="off" autocapitalize="characters" spellcheck="false" class="code-tile" maxlength="1" value="K" />
-        <input aria-label="Code letter 2" autocorrect="off" autocapitalize="characters" spellcheck="false" class="code-tile" maxlength="1" value="A" />
-        <input aria-label="Code letter 3" autocorrect="off" autocapitalize="characters" spellcheck="false" class="code-tile" maxlength="1" value="R" />
-        <input aria-label="Code letter 4" autocorrect="off" autocapitalize="characters" spellcheck="false" class="code-tile" maxlength="1" value="U" />
+        <input aria-label="Code letter 1" autocorrect="off" autocapitalize="characters" spellcheck="false" class="code-tile" maxlength="1" value="" />
+        <input aria-label="Code letter 2" autocorrect="off" autocapitalize="characters" spellcheck="false" class="code-tile" maxlength="1" value="" />
+        <input aria-label="Code letter 3" autocorrect="off" autocapitalize="characters" spellcheck="false" class="code-tile" maxlength="1" value="" />
+        <input aria-label="Code letter 4" autocorrect="off" autocapitalize="characters" spellcheck="false" class="code-tile" maxlength="1" value="" />
       </div>
 
-      <div id="partyCodePreview" class="font-mono text-xs font-bold text-[#e9d8a6]">
-        Room Code: <b class="text-[#f59e0b]">KARU</b>
+      <div class="flex items-center gap-2">
+        <div id="partyCodePreview" class="font-mono text-xs font-bold text-[#e9d8a6]">
+          Room Code: <b class="text-[#f59e0b]">----</b>
+        </div>
+        <button id="newPartyCodeBtn" type="button" class="kq-btn kq-btn-ghost kq-btn-sm" title="Generate a new private room code">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">shuffle</span>
+          <span>New Code</span>
+        </button>
       </div>
 
       <div class="flex w-full gap-2.5">

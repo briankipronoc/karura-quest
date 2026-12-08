@@ -2055,7 +2055,34 @@ function initSocketAndPartyLobby(mapController) {
   document.getElementById("leavePartyBtn")?.addEventListener("click", leaveCurrentRoom);
 
   const tiles = Array.from(document.querySelectorAll(".code-tile"));
+  const generateRandomPartyCode = () => {
+    const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    let out = "";
+    for (let i = 0; i < 4; i += 1) {
+      out += letters[Math.floor(Math.random() * letters.length)];
+    }
+    return out;
+  };
+
+  const setTileCode = (code) => {
+    const clean = String(code || "").toUpperCase().slice(0, 4);
+    tiles.forEach((t, idx) => {
+      t.value = clean[idx] || "";
+    });
+    if (preview) preview.innerHTML = `Room Code: <b class="text-[#f59e0b]">${clean || "----"}</b>`;
+  };
+
   const getTileCode = () => tiles.map((t) => t.value.trim().toUpperCase() || "A").join("");
+
+  if (!tiles.some((t) => t.value.trim())) {
+    setTileCode(generateRandomPartyCode());
+  }
+
+  document.getElementById("newPartyCodeBtn")?.addEventListener("click", () => {
+    const next = generateRandomPartyCode();
+    setTileCode(next);
+    showToast(`New private code: ${next}`);
+  });
 
   tiles.forEach((tile, index) => {
     tile.addEventListener("input", (e) => {
@@ -2483,6 +2510,33 @@ function initForestCanvas() {
   const ctx = canvas.getContext("2d", { alpha: false });
   const terrainLayer = document.createElement("canvas");
   const overlayLayer = document.createElement("canvas");
+  const canopyTile = document.createElement("canvas");
+  let canopyPattern = null;
+
+  function bakeCanopyPattern() {
+    const S = 192;
+    canopyTile.width = S;
+    canopyTile.height = S;
+    const pc = canopyTile.getContext("2d");
+    const isLight = document.documentElement.classList.contains("kq-sunlight");
+    pc.clearRect(0, 0, S, S);
+    const dots = [
+      [24, 28, 16], [76, 18, 13], [134, 34, 18], [178, 22, 12],
+      [48, 82, 15], [102, 74, 17], [156, 90, 14], [14, 132, 14],
+      [68, 142, 18], [126, 136, 15], [174, 154, 16], [38, 178, 13],
+    ];
+    pc.fillStyle = isLight ? "rgba(45, 157, 92, 0.09)" : "rgba(25, 58, 34, 0.30)";
+    for (const [dx, dy, r] of dots) {
+      for (const ox of [-S, 0, S]) {
+        for (const oy of [-S, 0, S]) {
+          pc.beginPath();
+          pc.arc(dx + ox, dy + oy, r, 0, Math.PI * 2);
+          pc.fill();
+        }
+      }
+    }
+    canopyPattern = ctx.createPattern(canopyTile, "repeat");
+  }
 
   AppState.mapData = FALLBACK_MAP_DATA;
   AppState.grid = buildGrid(AppState.mapData); // decoration only. Movement uses the vector network.
@@ -2879,44 +2933,11 @@ function initForestCanvas() {
   };
 
   function bakeTerrain() {
+    bakeCanopyPattern();
     const c = prepLayer(terrainLayer);
-    const g = AppState.grid;
     const data = AppState.mapData || FALLBACK_MAP_DATA;
     const isLight = document.documentElement.classList.contains("kq-sunlight");
-
-    // Topographic base (adapts cleanly to Dark Forest or Daylight Paper Map)
-    const bg = c.createRadialGradient(WorldW * 0.5, WorldH * 0.5, 60, WorldW * 0.5, WorldH * 0.5, WorldW * 0.8);
-    if (isLight) {
-      bg.addColorStop(0, "#f5f0e2");
-      bg.addColorStop(1, "#e7dfd0");
-    } else {
-      bg.addColorStop(0, "#112416");
-      bg.addColorStop(1, "#09130c");
-    }
-    c.fillStyle = bg;
-    c.fillRect(0, 0, WorldW, WorldH);
-
-    // Subtle canopy texture contours
-    for (let y = 0; y < GRID_H; y++) {
-      for (let x = 0; x < GRID_W; x++) {
-        const t = g[idx(x, y)];
-        const seed = x * 71 + y * 17;
-        if (t === T.TREE) {
-          const cx = x * TILE + TILE / 2 + (pseudo(seed) - 0.5) * 12;
-          const cy = y * TILE + TILE / 2 + (pseudo(seed + 1) - 0.5) * 12;
-          const r = 11 + pseudo(seed + 2) * 6;
-          c.fillStyle = isLight ? "rgba(45, 157, 92, 0.11)" : "rgba(25, 58, 34, 0.34)";
-          c.beginPath();
-          c.arc(cx, cy, r, 0, Math.PI * 2);
-          c.fill();
-        } else if (t === T.GRASS && pseudo(seed + 5) > 0.85) {
-          c.fillStyle = isLight ? "rgba(15, 36, 22, 0.04)" : "rgba(167, 243, 208, 0.035)";
-          c.beginPath();
-          c.arc(x * TILE + TILE / 2, y * TILE + TILE / 2, 8 + pseudo(seed) * 5, 0, Math.PI * 2);
-          c.fill();
-        }
-      }
-    }
+    // Transparent base so the infinite canopy pattern in renderFrame extends seamlessly without rectangle edges!
 
     // Karura & Ruaka River ribbons + Lily Lake shimmer
     c.save();
@@ -3194,7 +3215,7 @@ function initForestCanvas() {
   // "Cover" zoom: the map always fills the screen, so it can never be zoomed out
   // smaller than the physical screen bounds.
   // Contain-fit inside the safe map area (leaving room for top filter bar and bottom walk card)
-  const containZoom = () => Math.max(0.38, Math.min((viewW - 28) / WorldW, Math.max(240, viewH - 245) / WorldH));
+  const containZoom = () => Math.max(0.42, Math.min((viewW - 24) / (WorldW * 0.86), Math.max(240, viewH - 220) / (WorldH * 0.86)));
   const computeFitZoom = () => containZoom();
   const fitCenterY = () => WorldH / 2 + 26 / Math.max(0.4, computeFitZoom());
 
@@ -3461,7 +3482,7 @@ function initForestCanvas() {
       camera.cx += (camera.targetCx - camera.cx) * 0.22;
       camera.cy += (camera.targetCy - camera.cy) * 0.22;
 
-      ctx.fillStyle = document.documentElement.classList.contains("kq-sunlight") ? "#e7dfd0" : "#09130c";
+      ctx.fillStyle = document.documentElement.classList.contains("kq-sunlight") ? "#efe8d8" : "#0b170e";
       ctx.fillRect(0, 0, viewW, viewH);
 
       ctx.save();
@@ -3469,6 +3490,10 @@ function initForestCanvas() {
       ctx.scale(camera.zoom, camera.zoom);
       ctx.translate(-camera.cx, -camera.cy);
 
+      if (canopyPattern) {
+        ctx.fillStyle = canopyPattern;
+        ctx.fillRect(-WorldW * 2, -WorldH * 2, WorldW * 5, WorldH * 5);
+      }
       ctx.drawImage(terrainLayer, 0, 0, WorldW, WorldH);
       ctx.drawImage(overlayLayer, 0, 0, WorldW, WorldH);
 
