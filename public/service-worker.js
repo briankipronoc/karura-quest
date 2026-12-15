@@ -2,14 +2,14 @@
  * Karura Quest – Offline-First Service Worker (`public/service-worker.js`)
  *
  * Strategy:
- *   1. Pre-caches the entire 16-bit Canvas engine, UI, and `karura-markers.json` on install.
+ *   1. Pre-caches the entire smooth-vector Canvas engine, UI, and `karura-markers.json` on install.
  *   2. Uses Cache-First for all static shell assets (HTML, CSS, JS modules, JSON map data, icons).
  *   3. Uses Network-First (with Cache fallback) for `GET /api/stats`.
  *   4. Flushes the `IndexedDB` (`karura_offline_db` -> `sync_queue`) on Background Sync
  *      (`karura-offline-sync`) or when notified via `postMessage({ type: "FLUSH_OFFLINE_QUEUE" })`.
  */
 
-const CACHE_VERSION = "karura-quest-v25";
+const CACHE_VERSION = "karura-quest-v26";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const API_CACHE = `${CACHE_VERSION}-api`;
 

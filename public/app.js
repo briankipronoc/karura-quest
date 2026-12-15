@@ -5169,6 +5169,8 @@ function initDisplayPreferences() {
     try { pref = localStorage.getItem("kq:theme") || "auto"; } catch {}
     const isLight = pref === "light" || (pref === "auto" && Boolean(mq?.matches));
     root.classList.toggle("kq-sunlight", isLight);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", isLight ? "#f4efe2" : "#0a140d");
     if (lightBtn) lightBtn.setAttribute("aria-pressed", String(isLight));
     if (lightLbl) lightLbl.textContent = pref === "auto" ? (isLight ? "Light (Auto)" : "Dark (Auto)") : isLight ? "Light mode" : "Dark mode";
     AppState.rebakeMapTheme?.();

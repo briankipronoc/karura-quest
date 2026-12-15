@@ -1,21 +1,31 @@
 {
-  "name": "Karura Quest · 16-Bit Forest Trail Map",
+  "name": "Karura Quest \u00b7 Karura Forest Trail Companion",
   "short_name": "Karura Quest",
-  "description": "Offline-ready 16-bit adventure map of Karura Forest. Find benches, panya shortcuts, kid spots, and check in.",
+  "description": "Free offline trail map for Karura Forest, Nairobi. Track walks, runs and rides, collect passport stamps, and walk with friends.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "any",
-  "background_color": "#0f1e13",
-  "theme_color": "#0f1e13",
-  "categories": ["navigation", "sports", "travel", "games"],
+  "orientation": "portrait",
+  "background_color": "#0a140d",
+  "theme_color": "#0a140d",
+  "categories": [
+    "navigation",
+    "sports",
+    "travel",
+    "health"
+  ],
   "icons": [
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }
-
