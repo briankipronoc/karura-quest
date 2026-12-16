@@ -190,7 +190,7 @@
       </div>
 
       <!-- Open Map Button + Privacy & Terms -->
-      <footer class="relative z-10 w-full flex flex-col items-center gap-2.5 pt-1">
+      <footer class="relative z-10 w-full flex flex-col items-center gap-3 pt-1">
         <button
           id="enterForestBtn"
           type="button"
@@ -199,10 +199,11 @@
           <span class="material-symbols-outlined text-[22px]" aria-hidden="true">map</span>
           <span id="enterForestBtnLabel">Open Trail Map</span>
         </button>
-        <p class="text-[11px] text-[#9ab8a4] text-center leading-snug px-2">
-          No account needed · Your name, walks &amp; ICE stay on this device only.
-          <button id="openTermsBtn" type="button" class="underline font-bold text-[#e9d8a6] ml-1">Terms &amp; Safety</button>
-        </p>
+        <div class="flex flex-col items-center gap-1.5 text-[11px] text-[#9ab8a4] text-center leading-snug px-2 pt-1">
+          <span>No account needed</span>
+          <span>Your name, walks &amp; ICE stay on this device only.</span>
+          <button id="openTermsBtn" type="button" class="underline font-bold text-[#e9d8a6] py-0.5">Terms &amp; Safety</button>
+        </div>
       </footer>
     </div>
   </section>
@@ -838,15 +839,15 @@
 
   <!-- =========================================================================
        SCREEN 4: TRAIL JOURNAL & CHECK-IN VIEW (#view-journal)
-       Solid floating card over blurred live map (consistent with Trail Party)
+       Solid floating card over blurred live map (2 columns on PC, stacked on phone)
        ========================================================================= -->
   <section id="view-journal" data-view="journal" hidden class="spa-view kq-map-overlay-view fixed inset-0 z-35 overflow-y-auto pt-safe pb-28 px-3">
-    <div class="kq-map-overlay-card flex flex-col gap-4 p-5 w-full max-w-lg mx-auto my-2">
+    <div class="kq-map-overlay-card flex flex-col gap-4 p-5 w-full max-w-lg md:max-w-3xl mx-auto my-2">
 
       <!-- Breathable Header -->
-      <header class="flex items-end justify-between gap-3 pt-2">
+      <header class="flex items-end justify-between gap-3 pt-1">
         <div class="min-w-0">
-          <h1 class="font-heading text-[26px] text-[#ecfdf5] font-black leading-none">Trail log</h1>
+          <h1 class="font-heading text-[24px] text-[#ecfdf5] font-black leading-none">Trail log</h1>
           <p class="text-[13px] text-[#9ab8a4] font-semibold truncate mt-1.5">What walkers are seeing today · <span id="journal-player-name" class="text-[#e9d8a6]">Explorer</span></p>
         </div>
         <button id="openRangerViewBtn" type="button" class="kq-btn kq-btn-ghost kq-btn-sm shrink-0">
@@ -855,98 +856,113 @@
         </button>
       </header>
 
-      <!-- Daily Check-In Card -->
-      <div class="rounded-2xl bg-[#132216] p-4 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <span id="checkin-icon" class="w-10 h-10 rounded-xl bg-[#0a140d] flex items-center justify-center text-xl shrink-0" aria-hidden="true">🌲</span>
-          <div class="min-w-0">
-            <h2 class="font-heading text-[15px] text-[#ecfdf5] font-black leading-tight">Sign today's trail book</h2>
-            <p class="text-xs text-[#9ab8a4] font-semibold mt-0.5">
-              <strong id="visitor-count" class="text-[#a7f3d0] font-mono">0</strong> explorers out today · <span id="checkin-badge" class="text-[#f59e0b] font-mono font-bold">+50 XP</span>
-            </p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        <!-- Left Column: Check-in + Note Composer -->
+        <div class="flex flex-col gap-4">
+          <!-- Daily Check-In Card -->
+          <div class="rounded-2xl bg-[#0a140d] p-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span id="checkin-icon" class="w-10 h-10 rounded-xl bg-[#132216] flex items-center justify-center text-xl shrink-0" aria-hidden="true">🌲</span>
+              <div class="min-w-0">
+                <h2 class="font-heading text-[15px] text-[#ecfdf5] font-black leading-tight">Sign today's trail book</h2>
+                <p class="text-xs text-[#9ab8a4] font-semibold mt-0.5">
+                  <strong id="visitor-count" class="text-[#a7f3d0] font-mono">0</strong> explorers out today · <span id="checkin-badge" class="text-[#f59e0b] font-mono font-bold">+50 XP</span>
+                </p>
+              </div>
+            </div>
+            <button id="checkin-btn" type="button" class="btn-gummy btn-matte-leaf touch-target-44 shrink-0 px-4 py-2.5 rounded-2xl font-heading text-xs font-black flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+              <span id="checkin-text">Check In</span>
+            </button>
+          </div>
+
+          <!-- Composer Card -->
+          <div class="rounded-2xl bg-[#0a140d] p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <label for="note-input" class="font-heading text-[15px] font-black text-[#ecfdf5]">
+                Tell the next walker
+              </label>
+              <select id="junction-select" aria-label="Trail Junction" class="bg-[#132216] text-[#e9d8a6] font-heading text-xs font-bold rounded-2xl px-3 py-2 border-0 focus:ring-2 focus:ring-[#2d9d5c]">
+                <option value="gate-a-limuru">Gate A · Limuru Rd (J1)</option>
+                <option value="lily-lake-promenade">Lily Lake (J7)</option>
+                <option value="monkey-spotting-grove">Monkey Corner (J10)</option>
+                <option value="junction-12-hill">Junction 12 Climb (J12)</option>
+                <option value="waterfall-bench-deck">The Waterfall (J14)</option>
+                <option value="secret-second-waterfall">Secret 2nd Waterfall (J15)</option>
+                <option value="mau-mau-caves">Mau Mau Caves (J16)</option>
+                <option value="runner-water-sprint">Water Stop (J19)</option>
+                <option value="kfeet-playground">KFEET Playground (J21)</option>
+                <option value="bike-rental-repair-hub">Bike Depot (J23)</option>
+                <option value="gate-c-sharks">Gate C · Sharks Gate (J24)</option>
+                <option value="northern-single-track">Ruaka Ridge (J28)</option>
+                <option value="sigiria-gate">Sigiria Gate (J32)</option>
+              </select>
+            </div>
+
+            <div id="wildlifePinBar" role="group" aria-label="Choose map pin type" class="flex items-center gap-1.5 overflow-x-auto py-0.5">
+              <button type="button" data-pin-emoji="" aria-pressed="true" class="pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#2d9d5c] text-[#0a140d] font-heading font-extrabold text-xs flex items-center gap-1">
+                <span aria-hidden="true">📝</span><span>Note</span>
+              </button>
+              <button type="button" data-pin-emoji="🐒" aria-pressed="false" class="pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#132216] text-[#e9d8a6] font-heading font-bold text-xs flex items-center gap-1">
+                <span aria-hidden="true">🐒</span><span>Monkey</span>
+              </button>
+              <button type="button" data-pin-emoji="🦌" aria-pressed="false" class="pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#132216] text-[#e9d8a6] font-heading font-bold text-xs flex items-center gap-1">
+                <span aria-hidden="true">🦌</span><span>Duiker</span>
+              </button>
+              <button type="button" data-pin-emoji="🦅" aria-pressed="false" class="pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#132216] text-[#e9d8a6] font-heading font-bold text-xs flex items-center gap-1">
+                <span aria-hidden="true">🦅</span><span>Eagle</span>
+              </button>
+              <button type="button" data-pin-emoji="⚠️" aria-pressed="false" class="pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#132216] text-[#f59e0b] font-heading font-bold text-xs flex items-center gap-1">
+                <span aria-hidden="true">⚠️</span><span>Hazard</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5 overflow-x-auto -mx-1 px-1" role="group" aria-label="Quick trail conditions">
+              <button type="button" class="note-chip" data-note-phrase="Muddy path">Muddy</button>
+              <button type="button" class="note-chip" data-note-phrase="Trail is clear">Clear</button>
+              <button type="button" class="note-chip" data-note-phrase="Fallen tree blocking the path">Fallen tree</button>
+              <button type="button" class="note-chip" data-note-phrase="Busy with walkers">Busy</button>
+              <button type="button" class="note-chip" data-note-phrase="Quiet and peaceful">Quiet</button>
+              <button type="button" class="note-chip" data-note-phrase="Water point working">Water OK</button>
+            </div>
+
+            <div class="bg-[#132216] rounded-2xl p-3.5 flex flex-col gap-1.5">
+              <textarea id="note-input" rows="3" maxlength="240" class="w-full bg-transparent border-0 resize-none font-body text-[15px] text-[#ecfdf5] placeholder:text-[#9ab8a4]/50 focus:outline-none focus:ring-0 p-0" placeholder="Colobus monkeys by the fig trees, muddy steps after the bridge…"></textarea>
+              <div class="flex justify-end">
+                <span id="char-count" class="font-mono text-[10px] text-[#9ab8a4]">0/240</span>
+              </div>
+            </div>
+
+            <button id="publish-note-btn" type="button" class="btn-gummy btn-matte-amber touch-target-44 w-full font-heading text-sm font-black py-3 px-4 rounded-2xl flex items-center justify-center gap-2">
+              <span class="material-symbols-outlined text-[19px]" aria-hidden="true">send</span>
+              <span data-btn-label>Post note</span>
+            </button>
+            <p id="journal-status-msg" class="font-heading text-xs font-bold text-center" hidden></p>
           </div>
         </div>
-        <button id="checkin-btn" type="button" class="btn-gummy btn-matte-leaf touch-target-44 shrink-0 px-4 py-2.5 rounded-2xl font-heading text-xs font-black flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
-          <span id="checkin-text">Check In</span>
-        </button>
-      </div>
 
-      <!-- "Leave a note for others" Composer Card with Wildlife Animal Sighting Pins -->
-      <div class="rounded-2xl bg-[#132216] p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <label for="note-input" class="font-heading text-[15px] font-black text-[#ecfdf5]">
-            Tell the next walker
-          </label>
-          <select id="junction-select" aria-label="Trail Junction" class="bg-[#0a140d] text-[#e9d8a6] font-heading text-xs font-bold rounded-2xl px-3 py-2 border-0 shadow-inner focus:ring-2 focus:ring-[#2d9d5c]">
-            <option value="gate-a-limuru">Gate A · Limuru Rd (J1)</option>
-            <option value="lily-lake-promenade">Lily Lake (J7)</option>
-            <option value="monkey-spotting-grove">Monkey Corner (J10)</option>
-            <option value="junction-12-hill">Junction 12 Climb (J12)</option>
-            <option value="waterfall-bench-deck">The Waterfall (J14)</option>
-            <option value="secret-second-waterfall">Secret 2nd Waterfall (J15)</option>
-            <option value="mau-mau-caves">Mau Mau Caves (J16)</option>
-            <option value="runner-water-sprint">Water Stop (J19)</option>
-            <option value="kfeet-playground">KFEET Playground (J21)</option>
-            <option value="bike-rental-repair-hub">Bike Depot (J23)</option>
-            <option value="gate-c-sharks">Gate C · Sharks Gate (J24)</option>
-            <option value="northern-single-track">Ruaka Ridge (J28)</option>
-            <option value="sigiria-gate">Sigiria Gate (J32)</option>
-          </select>
-        </div>
+        <!-- Right Column (PC) / Bottom (Phone): Live Trail Feed + Recent Walks -->
+        <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-3">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="font-heading text-base font-black text-[#ecfdf5]">On the trail today</h3>
+              <div class="flex items-center gap-1.5 bg-[#0a140d] px-3 py-1 rounded-full text-[#a7f3d0]">
+                <span id="feed-sync-icon" class="material-symbols-outlined text-[14px] text-[#2d9d5c]" aria-hidden="true">backpack</span>
+                <span id="feed-sync-badge" class="font-heading font-bold text-[11px]">Saved to pack</span>
+              </div>
+            </div>
+            <div id="dispatches-container" class="flex flex-col gap-3"></div>
+          </div>
 
-        <!-- Wildlife Sightings Pin Selector (drops specific animal emoji pins on map) -->
-        <div id="wildlifePinBar" role="group" aria-label="Choose map pin type" class="flex items-center gap-1.5 overflow-x-auto py-0.5">
-          <button type="button" data-pin-emoji="" aria-pressed="true" class="pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#2d9d5c] text-[#0a140d] font-heading font-extrabold text-xs flex items-center gap-1">
-            <span aria-hidden="true">📝</span><span>Note</span>
-          </button>
-          <button type="button" data-pin-emoji="🐒" aria-pressed="false" class="pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#0a140d] text-[#e9d8a6] font-heading font-bold text-xs flex items-center gap-1">
-            <span aria-hidden="true">🐒</span><span>Monkey</span>
-          </button>
-          <button type="button" data-pin-emoji="🦌" aria-pressed="false" class="pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#0a140d] text-[#e9d8a6] font-heading font-bold text-xs flex items-center gap-1">
-            <span aria-hidden="true">🦌</span><span>Duiker</span>
-          </button>
-          <button type="button" data-pin-emoji="🦅" aria-pressed="false" class="pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#0a140d] text-[#e9d8a6] font-heading font-bold text-xs flex items-center gap-1">
-            <span aria-hidden="true">🦅</span><span>Eagle</span>
-          </button>
-          <button type="button" data-pin-emoji="⚠️" aria-pressed="false" class="pin-type-btn btn-gummy shrink-0 px-3 py-1.5 rounded-2xl bg-[#0a140d] text-[#f59e0b] font-heading font-bold text-xs flex items-center gap-1">
-            <span aria-hidden="true">⚠️</span><span>Hazard</span>
-          </button>
-        </div>
-
-        <div class="flex items-center gap-1.5 overflow-x-auto -mx-1 px-1" role="group" aria-label="Quick trail conditions">
-          <button type="button" class="note-chip" data-note-phrase="Muddy path">Muddy</button>
-          <button type="button" class="note-chip" data-note-phrase="Trail is clear">Clear</button>
-          <button type="button" class="note-chip" data-note-phrase="Fallen tree blocking the path">Fallen tree</button>
-          <button type="button" class="note-chip" data-note-phrase="Busy with walkers">Busy</button>
-          <button type="button" class="note-chip" data-note-phrase="Quiet and peaceful">Quiet</button>
-          <button type="button" class="note-chip" data-note-phrase="Water point working">Water OK</button>
-        </div>
-
-        <div class="bg-[#0a140d] rounded-2xl p-3.5 flex flex-col gap-1.5">
-          <textarea id="note-input" rows="3" maxlength="240" class="w-full bg-transparent border-0 resize-none font-body text-[15px] text-[#ecfdf5] placeholder:text-[#9ab8a4]/50 focus:outline-none focus:ring-0 p-0" placeholder="Colobus monkeys by the fig trees, muddy steps after the bridge…"></textarea>
-          <div class="flex justify-end">
-            <span id="char-count" class="font-mono text-[10px] text-[#9ab8a4]">0/240</span>
+          <!-- Recent Walks summary right inside Trail Log too -->
+          <div class="rounded-2xl bg-[#0a140d] p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-heading text-sm font-black text-[#ecfdf5]">Your recent walks</h3>
+              <span id="journalWeeklyTotals" class="font-mono text-[10px] font-bold text-[#a7f3d0]">This week: 0.0 km</span>
+            </div>
+            <div id="journalWalkHistoryList" class="space-y-2 text-xs"></div>
           </div>
         </div>
-
-        <button id="publish-note-btn" type="button" class="btn-gummy btn-matte-amber touch-target-44 w-full font-heading text-sm font-black py-3 px-4 rounded-2xl flex items-center justify-center gap-2">
-          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">send</span>
-          <span data-btn-label>Post note</span>
-        </button>
-        <p id="journal-status-msg" class="font-heading text-xs font-bold text-center" hidden></p>
-      </div>
-
-      <!-- Trail Whispers Feed (Humanized Copywriting) -->
-      <div class="flex flex-col gap-3 pt-1">
-        <div class="flex items-center justify-between px-1">
-          <h3 class="font-heading text-base font-black text-[#ecfdf5]">On the trail today</h3>
-          <div class="flex items-center gap-1.5 bg-[#132216] px-3 py-1 rounded-full text-[#a7f3d0] shadow-md">
-            <span id="feed-sync-icon" class="material-symbols-outlined text-[14px] text-[#2d9d5c]" aria-hidden="true">backpack</span>
-            <span id="feed-sync-badge" class="font-heading font-bold text-[11px]">Saved to pack</span>
-          </div>
-        </div>
-        <div id="dispatches-container" class="flex flex-col gap-3"></div>
       </div>
 
     </div>
@@ -1034,14 +1050,14 @@
 
       <!-- Passport Page Filter Tabs -->
       <div class="w-full overflow-x-auto py-0.5 flex items-center gap-2">
-        <button type="button" class="badge-filter-btn btn-gummy shrink-0 px-4 py-2 rounded-2xl bg-[#e9d8a6] text-[#0a140d] font-heading font-black text-xs shadow" data-category="all">All Stamps</button>
-        <button type="button" class="badge-filter-btn btn-gummy shrink-0 px-4 py-2 rounded-2xl bg-[#132216] text-[#e9d8a6] font-heading font-bold text-xs shadow" data-category="trails">Trails</button>
-        <button type="button" class="badge-filter-btn btn-gummy shrink-0 px-4 py-2 rounded-2xl bg-[#132216] text-[#e9d8a6] font-heading font-bold text-xs shadow" data-category="wildlife">Wildlife</button>
-        <button type="button" class="badge-filter-btn btn-gummy shrink-0 px-4 py-2 rounded-2xl bg-[#132216] text-[#e9d8a6] font-heading font-bold text-xs shadow" data-category="social">Party</button>
+        <button type="button" class="badge-filter-btn badge-filter-active shrink-0 px-3.5 py-1.5 rounded-full font-heading font-black text-xs" data-category="all">All Stamps</button>
+        <button type="button" class="badge-filter-btn shrink-0 px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="trails">Trails</button>
+        <button type="button" class="badge-filter-btn shrink-0 px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="wildlife">Wildlife</button>
+        <button type="button" class="badge-filter-btn shrink-0 px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="social">Party</button>
       </div>
 
-      <!-- Sticker Book Stamp Grid -->
-      <div id="badges-grid" class="grid grid-cols-2 gap-3.5 w-full"></div>
+      <!-- Sticker Book Stamp Grid (3 per row on larger screens, compact) -->
+      <div id="badges-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full"></div>
 
       <!-- Wangari Maathai Seal -->
       <div id="wangari-medal-banner" role="button" tabindex="0" class="btn-gummy w-full cursor-pointer passport-parchment-page p-4 flex items-center gap-3">

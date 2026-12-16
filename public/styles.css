@@ -216,6 +216,39 @@ html.kq-sunlight .intro-splash-bg {
   pointer-events: none;
 }
 
+/* Passport Filter Pills (clean contrast in both Dark & Light mode) */
+.badge-filter-btn {
+  background: rgba(233, 216, 166, 0.1);
+  color: var(--kq-text);
+  border: 1px solid var(--kq-line);
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+.badge-filter-btn:active { transform: scale(0.96); }
+.badge-filter-active {
+  background: var(--kq-sand);
+  color: #0a140d;
+  border-color: transparent;
+  font-weight: 900;
+}
+html.kq-sunlight .badge-filter-btn {
+  background: rgba(15, 36, 22, 0.08);
+  color: #0f2416;
+}
+html.kq-sunlight .badge-filter-active {
+  background: #0f2416 !important;
+  color: #fffdf7 !important;
+}
+
+/* Light Mode Backdrops for ALL Sheets & Modals (no dark patina in Light Mode) */
+html.kq-sunlight #sheetBackdrop,
+html.kq-sunlight #poiBackdrop,
+html.kq-sunlight .kq-dialog-backdrop {
+  background: rgba(231, 223, 208, 0.58) !important;
+}
+html.kq-sunlight dialog.kq-native-dialog::backdrop {
+  background: rgba(231, 223, 208, 0.58) !important;
+}
+
 /* Unified Map-Overlay Views (Trail Log & Passport sit as solid cards over the blurred live map) */
 .kq-map-overlay-view {
   z-index: 35;

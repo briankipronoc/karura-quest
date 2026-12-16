@@ -957,7 +957,13 @@ function showMainView(viewName) {
     const isVisible = dv === viewName || (showMapBehind && dv === "map");
     sec.hidden = !isVisible;
     sec.classList.toggle("hidden", !isVisible);
+    if (dv === viewName) {
+      sec.scrollTop = 0;
+      const card = sec.querySelector(".kq-map-overlay-card");
+      if (card) card.scrollTop = 0;
+    }
   });
+  window.scrollTo?.(0, 0);
 
   const bottomNav = document.getElementById("bottom-nav");
   if (bottomNav) {
@@ -1008,6 +1014,7 @@ export function openPartySheet() {
   closeGatePassModal();
   AppState.partySheetOpen = true;
   const sheet = document.getElementById("partySheet");
+  if (sheet) sheet.scrollTop = 0;
   const backdrop = document.getElementById("sheetBackdrop");
   backdrop?.classList.remove("pointer-events-none", "opacity-0");
   backdrop?.classList.add("opacity-100");
@@ -4232,35 +4239,35 @@ function renderBadgesGrid() {
     const card = document.createElement("div");
     if (b.unlocked) {
       card.className =
-        "badge-card passport-stamp-unlocked btn-gummy rounded-2xl p-4 flex flex-col items-center text-center cursor-pointer";
+        "badge-card passport-stamp-unlocked btn-gummy rounded-2xl p-3 flex flex-col items-center text-center cursor-pointer";
       card.innerHTML = `
-        <div class="w-full flex items-center justify-between mb-1.5">
-          <span class="text-[10px] font-mono font-bold text-[#1b683b]">${b.xpLabel}</span>
-          <span class="passport-ink-seal text-[9px] font-mono px-2 py-0.5 rounded-full font-bold">STAMPED</span>
+        <div class="w-full flex items-center justify-between mb-1">
+          <span class="text-[9px] font-mono font-bold text-[#1b683b]">${b.xpLabel}</span>
+          <span class="passport-ink-seal text-[8px] font-mono px-1.5 py-0.5 rounded-full font-bold">STAMPED</span>
         </div>
-        <div class="w-12 h-12 rounded-2xl bg-[#132216] text-[#e9d8a6] flex items-center justify-center text-2xl my-1 shadow-md">
+        <div class="w-10 h-10 rounded-xl bg-[#132216] text-[#e9d8a6] flex items-center justify-center text-xl my-0.5">
           <span>${b.icon}</span>
         </div>
-        <h3 class="font-heading text-sm font-black text-[#0a140d] mt-1 truncate w-full">${b.title}</h3>
-        <p class="text-[11px] text-[#132216]/80 font-semibold truncate w-full">${b.desc}</p>
-        <div class="mt-2.5 px-2.5 py-1 rounded-xl bg-[#2d9d5c] w-full text-[#06140b] text-[10px] font-mono font-bold">
-          ✓ ${b.unlockedAt ? new Date(b.unlockedAt).toLocaleDateString("en-KE", { month: "short", day: "numeric", year: "numeric" }) : b.progressText}
+        <h3 class="font-heading text-xs font-black text-[#0a140d] mt-1 truncate w-full">${b.title}</h3>
+        <p class="text-[10px] text-[#132216]/80 font-semibold truncate w-full">${b.desc}</p>
+        <div class="mt-2 px-2 py-1 rounded-lg bg-[#2d9d5c] w-full text-[#06140b] text-[9px] font-mono font-bold truncate">
+          ✓ ${b.unlockedAt ? new Date(b.unlockedAt).toLocaleDateString("en-KE", { month: "short", day: "numeric" }) : b.progressText}
         </div>
       `;
     } else {
       card.className =
-        "badge-card passport-stamp-locked btn-gummy rounded-2xl p-4 flex flex-col items-center text-center cursor-pointer";
+        "badge-card passport-stamp-locked btn-gummy rounded-2xl p-3 flex flex-col items-center text-center cursor-pointer";
       card.innerHTML = `
-        <div class="w-full flex items-center justify-between mb-1.5">
-          <span class="text-[10px] font-mono text-[#e9d8a6]/70">${b.xpLabel}</span>
-          <span class="bg-[#0a140d] text-[#9ab8a4] text-[9px] font-mono px-2 py-0.5 rounded-full">UNSTAMPED</span>
+        <div class="w-full flex items-center justify-between mb-1">
+          <span class="text-[9px] font-mono text-[#e9d8a6]/70">${b.xpLabel}</span>
+          <span class="bg-[#0a140d] text-[#9ab8a4] text-[8px] font-mono px-1.5 py-0.5 rounded-full">LOCKED</span>
         </div>
-        <div class="w-12 h-12 rounded-2xl bg-[#0a140d] flex items-center justify-center text-2xl my-1 grayscale opacity-55">
+        <div class="w-10 h-10 rounded-xl bg-[#0a140d] flex items-center justify-center text-xl my-0.5 grayscale opacity-55">
           <span>${b.icon}</span>
         </div>
-        <h3 class="font-heading text-sm font-bold text-[#e9d8a6] mt-1 truncate w-full">${b.title}</h3>
-        <p class="text-[11px] text-[#9ab8a4] truncate w-full">${b.desc}</p>
-        <div class="mt-2.5 px-2.5 py-1 rounded-xl bg-[#0a140d] w-full text-[#e9d8a6]/85 text-[10px] font-mono">
+        <h3 class="font-heading text-xs font-bold text-[#e9d8a6] mt-1 truncate w-full">${b.title}</h3>
+        <p class="text-[10px] text-[#9ab8a4] truncate w-full">${b.desc}</p>
+        <div class="mt-2 px-2 py-1 rounded-lg bg-[#0a140d] w-full text-[#e9d8a6]/85 text-[9px] font-mono truncate">
           ${b.progressText}
         </div>
       `;
@@ -4276,10 +4283,7 @@ function initBadgesView() {
     btn.addEventListener("click", () => {
       AppState.badgeFilter = btn.getAttribute("data-category") || "all";
       filterBtns.forEach((b) => {
-        const active = b === btn;
-        b.className = active
-          ? "badge-filter-btn btn-gummy shrink-0 px-4 py-2 rounded-2xl bg-[#e9d8a6] text-[#0a140d] font-heading font-black text-xs shadow"
-          : "badge-filter-btn btn-gummy shrink-0 px-4 py-2 rounded-2xl bg-[#132216] text-[#e9d8a6] font-heading font-bold text-xs shadow";
+        b.classList.toggle("badge-filter-active", b === btn);
       });
       renderBadgesGrid();
     });
@@ -4897,12 +4901,16 @@ function initGuide() {
 /** One tap adds a common trail condition to the note instead of typing it. */
 function renderWalkHistoryUI() {
   const listEl = document.getElementById("walkHistoryList");
+  const jListEl = document.getElementById("journalWalkHistoryList");
   const weekEl = document.getElementById("weeklyTotalsBar");
+  const jWeekEl = document.getElementById("journalWeeklyTotals");
   const countsEl = document.getElementById("trailCountsList");
   const history = loadWalkHistory();
   const weekly = getWeeklyTotals(history);
   const stats = getTrailStats(history);
-  if (weekEl) weekEl.textContent = `This week: ${weekly.km.toFixed(1)} km · ${weekly.walks} walks`;
+  const weekLabel = `This week: ${weekly.km.toFixed(1)} km · ${weekly.walks} walks`;
+  if (weekEl) weekEl.textContent = weekLabel;
+  if (jWeekEl) jWeekEl.textContent = weekLabel;
   if (countsEl) {
     countsEl.replaceChildren();
     stats.trails.slice(0, 5).forEach((t) => {
@@ -4912,33 +4920,37 @@ function renderWalkHistoryUI() {
       countsEl.appendChild(chip);
     });
   }
-  if (!listEl) return;
-  listEl.replaceChildren();
-  if (history.length === 0) {
-    const p = document.createElement("p");
-    p.className = "text-[#9ab8a4] text-center py-2";
-    p.textContent = "No finished walks yet. Tap Start walk when you hit the trail!";
-    listEl.appendChild(p);
-    return;
-  }
-  history.slice(0, 8).forEach((w) => {
-    const row = document.createElement("div");
-    row.className = "flex items-center justify-between gap-2 bg-[#0a140d] rounded-xl px-3 py-2.5";
-    const left = document.createElement("div");
-    left.className = "min-w-0";
-    const title = document.createElement("div");
-    title.className = "font-heading font-extrabold text-[#ecfdf5] truncate";
-    title.textContent = w.trailName || "Karura Trail";
-    const dt = document.createElement("div");
-    dt.className = "text-[10px] text-[#9ab8a4]";
-    dt.textContent = new Date(w.dateIso).toLocaleDateString("en-KE", { weekday: "short", month: "short", day: "numeric" });
-    left.append(title, dt);
-    const right = document.createElement("div");
-    right.className = "text-right font-mono text-[11px] font-bold text-[#a7f3d0] shrink-0";
-    right.textContent = `${Number(w.km).toFixed(2)} km · ${w.minutes}m`;
-    row.append(left, right);
-    listEl.appendChild(row);
-  });
+  const fillHistoryTarget = (target, limit) => {
+    if (!target) return;
+    target.replaceChildren();
+    if (history.length === 0) {
+      const p = document.createElement("p");
+      p.className = "text-[#9ab8a4] text-center py-2";
+      p.textContent = "No finished walks yet. Tap Start walk when you hit the trail!";
+      target.appendChild(p);
+      return;
+    }
+    history.slice(0, limit).forEach((w) => {
+      const row = document.createElement("div");
+      row.className = "flex items-center justify-between gap-2 bg-[#132216] rounded-xl px-3 py-2";
+      const left = document.createElement("div");
+      left.className = "min-w-0";
+      const title = document.createElement("div");
+      title.className = "font-heading font-extrabold text-[#ecfdf5] truncate";
+      title.textContent = w.trailName || "Karura Trail";
+      const dt = document.createElement("div");
+      dt.className = "text-[10px] text-[#9ab8a4]";
+      dt.textContent = new Date(w.dateIso).toLocaleDateString("en-KE", { weekday: "short", month: "short", day: "numeric" });
+      left.append(title, dt);
+      const right = document.createElement("div");
+      right.className = "text-right font-mono text-[11px] font-bold text-[#a7f3d0] shrink-0";
+      right.textContent = `${Number(w.km).toFixed(2)} km · ${w.minutes}m`;
+      row.append(left, right);
+      target.appendChild(row);
+    });
+  };
+  fillHistoryTarget(listEl, 8);
+  fillHistoryTarget(jListEl, 4);
 }
 
 function initDisplayPreferences() {
