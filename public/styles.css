@@ -197,8 +197,14 @@ dialog.kq-native-dialog > div {
 }
 
 /* Intro Splash Screen Swipe-Up & Fade */
+.intro-splash-bg {
+  background: linear-gradient(180deg, #0f2416 0%, #0a140d 55%, #070f09 100%);
+}
+html.kq-sunlight .intro-splash-bg {
+  background: linear-gradient(180deg, #f8f4e8 0%, #f4efe2 55%, #ebe3d1 100%);
+}
 .intro-splash-overlay {
-  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.48s cubic-bezier(0.16, 1, 0.3, 1), transform 0.52s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform, opacity;
 }
 .intro-splash-overlay.is-dragging {
@@ -206,8 +212,32 @@ dialog.kq-native-dialog > div {
 }
 .intro-splash-overlay.is-fading {
   opacity: 0;
-  transform: translateY(-28%);
+  transform: translateY(-100%);
   pointer-events: none;
+}
+
+/* Unified Map-Overlay Views (Trail Log & Passport sit as solid cards over the blurred live map) */
+.kq-map-overlay-view {
+  z-index: 35;
+  background: rgba(5, 11, 7, 0.56) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+html.kq-sunlight .kq-map-overlay-view {
+  background: rgba(231, 223, 208, 0.62) !important;
+}
+.kq-map-overlay-card {
+  background-color: var(--kq-surface-card);
+  border-radius: 2rem;
+  box-shadow: var(--kq-shadow-sheet);
+  border: 1px solid var(--kq-line);
+}
+html.kq-sunlight .kq-map-overlay-card {
+  background-color: #fffdf7;
+}
+html.kq-sunlight .kq-map-overlay-card > .rounded-2xl,
+html.kq-sunlight .kq-map-overlay-card .bg-\[\#132216\] {
+  background-color: #f3ede0 !important;
 }
 
 dialog.kq-native-dialog[open] {

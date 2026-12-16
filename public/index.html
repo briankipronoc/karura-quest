@@ -46,6 +46,20 @@
     };
   </script>
 
+  <!-- Apply system/saved theme before first paint (zero flash on splash & setup) -->
+  <script>
+    (function () {
+      try {
+        var pref = localStorage.getItem("kq:theme") || "auto";
+        var sysLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+        var isLight = pref === "light" || (pref === "auto" && sysLight);
+        document.documentElement.classList.toggle("kq-sunlight", isLight);
+        var mt = document.querySelector('meta[name="theme-color"]');
+        if (mt) mt.setAttribute("content", isLight ? "#f4efe2" : "#0a140d");
+      } catch (e) {}
+    })();
+  </script>
+
   <!-- Cozy Forest & Explorer's Passport Stylesheet -->
   <link rel="stylesheet" href="styles.css" />
 
@@ -66,18 +80,20 @@
   <!-- =========================================================================
        INTRO SPLASH OVERLAY (#introSplashOverlay) — swipe up or tap to enter
        ========================================================================= -->
-  <div id="introSplashOverlay" role="status" aria-label="Welcome to Karura Quest" class="intro-splash-overlay fixed inset-0 z-[100] flex flex-col items-center justify-between py-12 px-6 text-center cursor-pointer touch-none select-none bg-gradient-to-b from-[#0f2416] via-[#0a140d] to-[#070f09]">
+  <div id="introSplashOverlay" role="status" aria-label="Welcome to Karura Quest" class="intro-splash-overlay intro-splash-bg fixed inset-0 z-[100] flex flex-col items-center justify-between py-12 px-6 text-center cursor-pointer touch-none select-none">
     <div aria-hidden="true"></div>
     <div class="flex flex-col items-center">
-      <div class="w-24 h-24 rounded-[2rem] bg-[#132216] border border-[#2d9d5c]/30 flex items-center justify-center shadow-[0_18px_48px_rgba(0,0,0,0.5)] mb-5">
+      <div class="w-24 h-24 rounded-[2rem] bg-[#132216] border border-[#2d9d5c]/30 flex items-center justify-center shadow-[0_18px_48px_rgba(0,0,0,0.35)] mb-5">
         <span class="text-5xl" aria-hidden="true">🌲</span>
       </div>
       <h1 class="font-heading font-black text-3xl tracking-tight text-[#ecfdf5]">Karura Quest</h1>
       <p class="font-body font-bold text-sm text-[#a7f3d0] mt-1.5">Nairobi's Forest Trail Companion</p>
     </div>
     <div class="flex flex-col items-center gap-1.5 pb-safe">
-      <span class="material-symbols-outlined text-[24px] text-[#e9d8a6] animate-bounce" aria-hidden="true">keyboard_arrow_up</span>
-      <span class="font-mono text-[11px] text-[#e9d8a6]/90 tracking-wider uppercase">Swipe up or tap</span>
+      <svg class="w-6 h-6 text-[#e9d8a6] animate-bounce" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 15l-6-6-6 6" />
+      </svg>
+      <span class="font-mono text-[11px] text-[#e9d8a6] tracking-wider uppercase">Swipe up or tap</span>
     </div>
   </div>
 
@@ -195,8 +211,8 @@
         </div>
       </div>
 
-      <!-- Open Map Button -->
-      <footer class="relative z-10 w-full flex flex-col items-center pt-1">
+      <!-- Open Map Button + Privacy & Terms -->
+      <footer class="relative z-10 w-full flex flex-col items-center gap-2.5 pt-1">
         <button
           id="enterForestBtn"
           type="button"
@@ -205,6 +221,10 @@
           <span class="material-symbols-outlined text-[22px]" aria-hidden="true">map</span>
           <span id="enterForestBtnLabel">Open Trail Map</span>
         </button>
+        <p class="text-[11px] text-[#9ab8a4] text-center leading-snug px-2">
+          No account needed · Your name, walks &amp; ICE stay on this device only.
+          <button id="openTermsBtn" type="button" class="underline font-bold text-[#e9d8a6] ml-1">Terms &amp; Safety</button>
+        </p>
       </footer>
     </div>
   </section>
@@ -429,27 +449,22 @@
       </button>
     </div>
 
-    <div class="grid grid-cols-2 gap-2.5">
-      <button id="nfcBumpBtn" type="button" class="btn-gummy btn-matte-tile touch-target-44 rounded-2xl p-3.5 flex items-center justify-between gap-2 text-left">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span class="material-symbols-outlined text-[20px] text-[#a7f3d0]" aria-hidden="true">nfc</span>
-          <div class="min-w-0">
-            <div class="font-heading font-black text-xs text-[#ecfdf5] truncate">NFC Beam</div>
-            <div id="nfcStatusLabel" class="font-mono text-[10px] text-[#a7f3d0]">Tap</div>
-          </div>
+    <!-- NFC Beam (Android Chrome + Physical NFC Tags) -->
+    <button id="nfcBumpBtn" type="button" class="btn-gummy btn-matte-tile touch-target-44 rounded-2xl p-3.5 flex items-center justify-between gap-3 text-left w-full">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="material-symbols-outlined text-[22px] text-[#a7f3d0] shrink-0" aria-hidden="true">nfc</span>
+        <div class="min-w-0">
+          <div class="font-heading font-black text-xs text-[#ecfdf5]">NFC Tag Beam</div>
+          <div class="text-[11px] text-[#9ab8a4] leading-snug">Android Chrome: tap a physical NFC sticker/tag with a room link. iPhone: use Invite above.</div>
         </div>
-      </button>
-
-      <div class="bg-[#0a140d] rounded-2xl px-3.5 py-3 flex items-center gap-2 min-w-0">
-        <span class="material-symbols-outlined text-[18px] text-[#a7f3d0] shrink-0" aria-hidden="true">group</span>
-        <p id="partyRosterLabel" class="text-xs font-heading font-extrabold text-[#e9d8a6] truncate">Share code to invite</p>
       </div>
-    </div>
+      <span id="nfcStatusLabel" class="font-mono text-[10px] font-bold text-[#a7f3d0] bg-[#0a140d] px-2.5 py-1 rounded-full shrink-0">Scan</span>
+    </button>
 
     <!-- Live Party & Individual Member Tracking List -->
     <div class="flex items-center justify-between gap-2 px-1">
-      <span class="font-heading text-xs font-extrabold text-[#9ab8a4]">In this group</span>
-      <button id="findEveryoneBtn" type="button" hidden class="kq-btn kq-btn-ghost kq-btn-sm">
+      <span id="partyRosterLabel" class="font-heading text-xs font-extrabold text-[#9ab8a4] truncate">Share code to invite</span>
+      <button id="findEveryoneBtn" type="button" hidden class="kq-btn kq-btn-ghost kq-btn-sm shrink-0">
         <span class="material-symbols-outlined text-[15px]" aria-hidden="true">zoom_out_map</span>
         <span>Find everyone</span>
       </button>
@@ -821,12 +836,34 @@
     </div>
   </dialog>
 
+  <!-- TERMS & SAFETY NOTICE MODAL (#terms-modal) -->
+  <dialog id="terms-modal" closedby="any" aria-labelledby="termsTitle" class="kq-native-dialog">
+    <div class="bg-[#132216] rounded-3xl p-5 space-y-3">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="termsTitle" class="kq-sheet-title leading-tight">Terms &amp; Safety Notice</h2>
+          <p class="text-[12px] text-[#9ab8a4] mt-1">Plain-English rules for using Karura Quest</p>
+        </div>
+        <button id="closeTermsBtn" type="button" aria-label="Close Terms" class="kq-icon-btn kq-icon-btn-sm shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="space-y-2.5 text-xs text-[#9ab8a4] leading-relaxed bg-[#0a140d] rounded-2xl p-4">
+        <p><strong class="text-[#ecfdf5]">1. Your Privacy:</strong> No account or email is required. Your explorer name, walk history, passport stamps, and emergency (ICE) number stay strictly on your own device.</p>
+        <p><strong class="text-[#ecfdf5]">2. Public Trail Notes:</strong> Notes you post in Trail Log are visible to other walkers and rangers. Do not post phone numbers or private information in trail notes.</p>
+        <p><strong class="text-[#ecfdf5]">3. Trail &amp; Health Disclaimer:</strong> Map lines, GPS locations, step counts, calories, and estimated heart rate (BPM) are informational guides only—not medical or emergency-grade measurements.</p>
+        <p><strong class="text-[#ecfdf5]">4. Forest Safety:</strong> Always follow Kenya Forest Service (KFS) signs, stay on marked trails, and exit before the <strong>18:00 EAT</strong> gate closing time. Use of this free app is at your own discretion and risk.</p>
+      </div>
+      <button id="termsAcceptBtn" type="button" class="kq-btn kq-btn-leaf w-full h-11">I Understand</button>
+    </div>
+  </dialog>
+
   <!-- =========================================================================
        SCREEN 4: TRAIL JOURNAL & CHECK-IN VIEW (#view-journal)
-       Breathable vertical flex column (gap-4, p-6) & warm explorer copywriting
+       Solid floating card over blurred live map (consistent with Trail Party)
        ========================================================================= -->
-  <section id="view-journal" data-view="journal" hidden class="spa-view flex-1 flex flex-col relative w-full pb-28 bg-[#0a140d]">
-    <div class="flex flex-col gap-4 p-6 w-full max-w-lg mx-auto">
+  <section id="view-journal" data-view="journal" hidden class="spa-view kq-map-overlay-view fixed inset-0 z-35 overflow-y-auto pt-safe pb-28 px-3">
+    <div class="kq-map-overlay-card flex flex-col gap-4 p-5 w-full max-w-lg mx-auto my-2">
 
       <!-- Breathable Header -->
       <header class="flex items-end justify-between gap-3 pt-2">
@@ -939,10 +976,10 @@
 
   <!-- =========================================================================
        SCREEN 5: EXPLORER'S PASSPORT & STICKER BOOK (#view-badges)
-       Warm Sand (#e9d8a6) + Leaf Green (#2d9d5c) physical passport book design
+       Solid floating card over blurred live map (consistent with Trail Party)
        ========================================================================= -->
-  <section id="view-badges" data-view="badges" hidden class="spa-view flex-1 flex flex-col relative w-full pb-28 bg-[#0a140d]">
-    <div class="flex flex-col gap-4 p-6 w-full max-w-lg mx-auto">
+  <section id="view-badges" data-view="badges" hidden class="spa-view kq-map-overlay-view fixed inset-0 z-35 overflow-y-auto pt-safe pb-28 px-3">
+    <div class="kq-map-overlay-card flex flex-col gap-4 p-5 w-full max-w-lg mx-auto my-2">
 
       <!-- Display Preferences: Big Text, Light/Auto Theme & Voice Cues -->
       <div class="flex items-center justify-between gap-2">

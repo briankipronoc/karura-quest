@@ -1226,10 +1226,12 @@ export function navigateTo(target) {
 function showMainView(viewName) {
   AppState.currentView = viewName;
   const views = document.querySelectorAll(".spa-view");
+  const showMapBehind = viewName === "journal" || viewName === "badges";
   views.forEach((sec) => {
-    const isActive = sec.getAttribute("data-view") === viewName;
-    sec.hidden = !isActive;
-    sec.classList.toggle("hidden", !isActive);
+    const dv = sec.getAttribute("data-view");
+    const isVisible = dv === viewName || (showMapBehind && dv === "map");
+    sec.hidden = !isVisible;
+    sec.classList.toggle("hidden", !isVisible);
   });
 
   const bottomNav = document.getElementById("bottom-nav");
@@ -2184,10 +2186,12 @@ function initSocketAndPartyLobby(mapController) {
         await ndef.write({ records: [{ recordType: "text", data: code }] }).catch(() => {});
         emitJoinRoom(code);
       } catch {
-        emitJoinRoom(code);
+        if (nfcStatus) nfcStatus.textContent = "Retry";
+        showToast("Hold phone near an NFC sticker, or use Invite above.");
       }
     } else {
-      emitJoinRoom(code);
+      if (nfcStatus) nfcStatus.textContent = "Android";
+      showToast(`NFC tags work on Chrome for Android. Use Invite for ${code}!`);
     }
   });
 
@@ -5084,8 +5088,8 @@ function initIntroSplash() {
     if (dismissed || startY === null) return;
     deltaY = Math.min(0, e.clientY - startY);
     overlay.style.transform = `translateY(${deltaY}px)`;
-    overlay.style.opacity = String(Math.max(0.25, 1 + deltaY / 260));
-    if (deltaY <= -70) {
+    overlay.style.opacity = String(Math.max(0.35, 1 + deltaY / 380));
+    if (deltaY <= -55) {
       startY = null;
       dismiss();
     }
@@ -5113,6 +5117,26 @@ function initIntroSplash() {
 // First-visit guide + quick note chips
 // ----------------------------------------------------------------------------
 const GUIDE_SEEN_KEY = "kq:guide_seen";
+
+function initTermsModal() {
+  const dialog = document.getElementById("terms-modal");
+  if (!dialog) return;
+  const open = () => {
+    if (typeof dialog.showModal === "function") {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+  };
+  const close = () => {
+    if (typeof dialog.close === "function") dialog.close();
+    else dialog.removeAttribute("open");
+  };
+  document.getElementById("openTermsBtn")?.addEventListener("click", open);
+  document.getElementById("closeTermsBtn")?.addEventListener("click", close);
+  document.getElementById("termsAcceptBtn")?.addEventListener("click", close);
+  attachDialogLightDismissFallback(dialog);
+}
 
 function initGuide() {
   const dialog = document.getElementById("guide-modal");
@@ -5476,6 +5500,7 @@ function bootSpa() {
   safeRun(() => initRouteRecommenderModal(mapController));
   safeRun(() => initWalkDock(mapController));
   safeRun(() => renderPresenceChip());
+  safeRun(() => initTermsModal());
   safeRun(() => initGuide());
   safeRun(() => initMapSearch(mapController));
   safeRun(() => initConditionChips());
