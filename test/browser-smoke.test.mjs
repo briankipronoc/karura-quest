@@ -68,4 +68,31 @@ test("browser-smoke: local CSS loads and 390x844 phone view boots with zero JS e
   assert.ok(stdout.includes('id="mapSearch"'));
   assert.ok(stdout.includes('class="nav-indicator"'));
   assert.ok(stdout.includes('id="terms-modal"'));
+  assert.ok(stdout.includes('id="myNotesToggleBtn"'));
+  assert.ok(stdout.includes("Karura Regular"));
+  assert.ok(stdout.includes("0 / 9"));
+
+  // Desktop viewport check (1280x800) with zero JS errors
+  const desktop = await execFileAsync(
+    CHROME_PATH,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-first-run",
+      `--user-data-dir=${chromeDir}-desktop`,
+      "--window-size=1280,800",
+      "--virtual-time-budget=4000",
+      "--enable-logging=stderr",
+      "--v=0",
+      "--dump-dom",
+      `${baseUrl}/?demo=1`,
+    ],
+    { timeout: 35000 },
+  );
+  const desktopErrors = desktop.stderr
+    .split("\n")
+    .filter((line) => /ReferenceError|TypeError|SyntaxError|Uncaught|Init warning/i.test(line));
+  assert.deepEqual(desktopErrors, [], `Unexpected desktop JS errors:\n${desktopErrors.join("\n")}`);
+  assert.ok(desktop.stdout.includes('id="wangari-medal-banner"'));
+  try { fs.rmSync(`${chromeDir}-desktop`, { recursive: true, force: true }); } catch {}
 });

@@ -265,17 +265,31 @@ const AppState = {
     {
       id: "trail-party",
       title: "Group Walk",
-      desc: "Join a 4-letter group room",
-      lore: "Shared a live 4-letter group code to see friends walking on the map in real time.",
+      desc: "Walk with a friend in a room",
+      lore: "Shared a live 4-letter group code and walked with at least one friend on the map.",
       perk: "Group Room Active",
       xpLabel: "+150 XP",
       icon: "👥",
       category: "social",
-      progressText: "Join a room code",
+      progressText: "Needs 1+ friend in room",
+      unlocked: false,
+      unlockedAt: null,
+    },
+    {
+      id: "weekly-regular",
+      title: "Karura Regular",
+      desc: "Walk 3 days this week",
+      lore: "Returned to Karura Forest three times in a single week to build a lasting trail habit.",
+      perk: "3× Weekly Explorer",
+      xpLabel: "+250 XP",
+      icon: "🗓️",
+      category: "trails",
+      progressText: "0 / 3 walks this week",
       unlocked: false,
       unlockedAt: null,
     },
   ],
+  showAllStampsWhenComplete: false,
 };
 
 /** `?demo=1` lets anyone try live tracking from home (used for demos and testing). */
@@ -812,41 +826,58 @@ export function renderFinisherPostcard() {
 
   ctx.restore();
 
-  // Bottom Polaroid Caption Area on Warm Sand (#e9d8a6)
-  const capY = wellY + wellH + 22;
+  // Bottom Magazine Souvenir Strip on Warm Sand (#e9d8a6)
+  const capY = wellY + wellH + 18;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
 
   ctx.fillStyle = "#0a140d";
-  ctx.font = "900 22px 'Nunito', sans-serif";
-  ctx.fillText(AppState.user.name.slice(0, 22), wellX + 4, capY + 6);
+  ctx.font = "900 21px 'Nunito', sans-serif";
+  ctx.fillText(AppState.user.name.slice(0, 22), wellX + 4, capY + 4);
 
-  ctx.fillStyle = "#2d9d5c";
-  ctx.font = "800 13px 'Quicksand', sans-serif";
-  ctx.fillText("Captured the moment! · Karura Forest", wellX + 4, capY + 26);
-
-  // Organic Inline Stamp Metrics (Distance · Steps · Time · Badges)
   const unlockedCount = AppState.badges.filter((b) => b.unlocked).length;
+  ctx.fillStyle = "#1b683b";
+  ctx.font = "800 12px 'Quicksand', sans-serif";
+  ctx.fillText(`Karura Forest Explorer · ${unlockedCount}/${AppState.badges.length} Stamps`, wellX + 4, capY + 22);
+
+  // 4 Crisp Stat Pills
   const kcal = estimateCalories({ steps: getEffectiveSteps(), km: Number(getWalkedKm()), activityMode: AppState.activityMode });
-  const elevStr = AppState.elevationGainM > 0 ? `  ·  ↑${Math.round(AppState.elevationGainM)}m` : "";
-  const metricsLine = `${getWalkedKm()} km  ·  ${getEffectiveSteps().toLocaleString()} steps  ·  ${kcal} kcal${elevStr}`;
-  ctx.fillStyle = "#132216";
-  ctx.font = "700 12px 'Space Mono', monospace";
-  ctx.fillText(metricsLine, wellX + 4, capY + 48);
+  const statItems = [
+    { label: "DISTANCE", val: `${getWalkedKm()} km` },
+    { label: "STEPS", val: getEffectiveSteps().toLocaleString() },
+    { label: "TIME", val: `${getElapsedWalkMinutes()} min` },
+    { label: "ENERGY", val: `${kcal} kcal` },
+  ];
+  statItems.forEach((st, i) => {
+    const bx = wellX + 4 + i * 112;
+    const by = capY + 32;
+    ctx.fillStyle = "#132216";
+    ctx.beginPath();
+    ctx.roundRect(bx, by, 104, 34, 10);
+    ctx.fill();
+
+    ctx.fillStyle = "#9ab8a4";
+    ctx.font = "700 8px 'Space Mono', monospace";
+    ctx.fillText(st.label, bx + 8, by + 12);
+
+    ctx.fillStyle = "#a7f3d0";
+    ctx.font = "900 12px 'Nunito', sans-serif";
+    ctx.fillText(st.val, bx + 8, by + 27);
+  });
 
   ctx.fillStyle = "#1b683b";
-  ctx.font = "800 11px 'Space Mono', monospace";
-  ctx.fillText("Free trail map → karura-quest.onrender.com", wellX + 4, capY + 68);
+  ctx.font = "800 10px 'Space Mono', monospace";
+  ctx.fillText("Free trail map → karura-quest.onrender.com", wellX + 4, capY + 80);
 
   // Tilted Circular Forest Postage Stamp on Right Side
   ctx.save();
-  ctx.translate(W - 86, capY + 22);
+  ctx.translate(W - 68, capY + 34);
   ctx.rotate(-0.14);
   ctx.fillStyle = "#132216";
   ctx.strokeStyle = "#2d9d5c";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(0, 0, 36, 0, Math.PI * 2);
+  ctx.arc(0, 0, 34, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
@@ -854,20 +885,20 @@ export function renderFinisherPostcard() {
   ctx.strokeStyle = "#f59e0b";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(0, 0, 30, 0, Math.PI * 2);
+  ctx.arc(0, 0, 28, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
 
   ctx.fillStyle = "#a7f3d0";
-  ctx.font = "900 9px 'Space Mono', monospace";
+  ctx.font = "900 8.5px 'Space Mono', monospace";
   ctx.textAlign = "center";
   ctx.fillText("KARURA", 0, -6);
   ctx.fillStyle = "#f59e0b";
-  ctx.font = "900 10px 'Nunito', sans-serif";
-  ctx.fillText("EXPLORER", 0, 6);
+  ctx.font = "900 9.5px 'Nunito', sans-serif";
+  ctx.fillText("EXPLORER", 0, 5);
   ctx.fillStyle = "#e9d8a6";
-  ctx.font = "700 8px 'Space Mono', monospace";
-  ctx.fillText(new Date().toISOString().slice(0, 10), 0, 18);
+  ctx.font = "700 7.5px 'Space Mono', monospace";
+  ctx.fillText(new Date().toISOString().slice(0, 10), 0, 16);
   ctx.restore();
 
   return canvas;
@@ -1080,13 +1111,20 @@ export function openFinishModal() {
   const badgeStrip = document.getElementById("finish-badges-list");
   if (badgeStrip) {
     badgeStrip.replaceChildren();
-    unlockedBadges.forEach((b) => {
-      const chip = document.createElement("span");
-      chip.className =
-        "shrink-0 px-2.5 py-1 rounded-full bg-[#0a140d] text-[#a7f3d0] font-heading font-bold text-[11px] flex items-center gap-1";
-      chip.innerHTML = `<span aria-hidden="true">${b.icon}</span><span>${b.title}</span>`;
-      badgeStrip.appendChild(chip);
-    });
+    if (unlockedBadges.length === 0) {
+      const hint = document.createElement("span");
+      hint.className = "px-3 py-1 rounded-full bg-[#0a140d] text-[#9ab8a4] font-body text-[11px]";
+      hint.textContent = "Walk past a Karura landmark to collect your first stamp.";
+      badgeStrip.appendChild(hint);
+    } else {
+      unlockedBadges.forEach((b) => {
+        const chip = document.createElement("span");
+        chip.className =
+          "shrink-0 px-2.5 py-1 rounded-full bg-[#0a140d] text-[#a7f3d0] font-heading font-bold text-[11px] flex items-center gap-1";
+        chip.innerHTML = `<span aria-hidden="true">${b.icon}</span><span>${b.title}</span>`;
+        badgeStrip.appendChild(chip);
+      });
+    }
   }
 
   renderFinisherPostcard();
@@ -1654,6 +1692,7 @@ function initSocketAndPartyLobby(mapController) {
     socket.on("peer:join", (peer) => {
       if (!AppState.roomCode) return;
       upsertPeer(peer);
+      unlockPartyBadgeIfEligible();
       updatePartyRosterDOM();
       showToast(`${peer.name} joined room ${AppState.roomCode}`);
     });
@@ -1734,6 +1773,34 @@ function initSocketAndPartyLobby(mapController) {
       if (AppState.currentView === "ranger") renderRangerHazardList();
       showToast("🛡️ KFEET Rangers resolved a trail hazard");
     });
+
+    socket.on("trail:note_reacted", ({ id, reactions }) => {
+      if (!id || !reactions) return;
+      const target = AppState.trailNotes.find((n) => Number(n.id) === Number(id));
+      if (target) target.reactions = reactions;
+      const card = document.querySelector(`[data-note-id="${id}"]`);
+      if (card) {
+        card.querySelectorAll(".react-pill").forEach((btn) => {
+          const em = btn.getAttribute("data-emoji");
+          const count = Number(reactions[em] || 0);
+          const countEl = btn.querySelector(".react-count");
+          if (countEl) countEl.textContent = count > 0 ? String(count) : "";
+        });
+      }
+    });
+  }
+
+  function unlockPartyBadgeIfEligible() {
+    if (!isLive() || AppState.peers.size < 1) return;
+    const socialBadge = AppState.badges.find((b) => b.id === "trail-party");
+    if (socialBadge && !socialBadge.unlocked) {
+      socialBadge.unlocked = true;
+      socialBadge.unlockedAt = new Date().toISOString();
+      socialBadge.progressText = `Room ${AppState.roomCode || "KARU"}`;
+      awardXp(150);
+      renderBadgesGrid();
+      showToast("👥 Group Walk stamp unlocked! (+150 XP)");
+    }
   }
 
   function emitJoinRoom(rawCode) {
@@ -1751,15 +1818,6 @@ function initSocketAndPartyLobby(mapController) {
       preview.innerHTML = `Room Code: <b class="text-[#ff9800]">${clean}</b>`;
     }
 
-    const socialBadge = AppState.badges.find((b) => b.id === "trail-party");
-    if (socialBadge && !socialBadge.unlocked) {
-      socialBadge.unlocked = true;
-      socialBadge.unlockedAt = new Date().toISOString();
-      socialBadge.progressText = `Room ${clean}`;
-      awardXp(150);
-      renderBadgesGrid();
-    }
-
     const payload = buildJoinPayload(clean);
 
     if (AppState.socket && AppState.socket.connected) {
@@ -1767,6 +1825,7 @@ function initSocketAndPartyLobby(mapController) {
         if (res?.ok) {
           AppState.peers.clear();
           (res.peers || []).forEach(upsertPeer);
+          unlockPartyBadgeIfEligible();
           updatePartyRosterDOM();
           mapController.markDirty();
           showToast(`Joined group room ${res.code}`);
@@ -1892,7 +1951,7 @@ function initSocketAndPartyLobby(mapController) {
         AppState.socket.emit("room:ping", { x: p.x, y: p.y, label });
       }
       closePartySheet();
-      showToast(`Sent group beacon: "${label}"`);
+      showToast(`Pinged party: "${label}"`);
     });
   });
 
@@ -3631,6 +3690,7 @@ function initForestCanvas() {
       trailCount: thisTrailCount,
     });
     renderWalkHistoryUI();
+    maybeUnlockWeeklyRegular();
     renderWalkDock();
     closeFinishModal();
     navigateTo("badges");
@@ -3841,6 +3901,60 @@ function initJournalAndOfflineSync(mapController) {
   const dispatchesContainer = document.getElementById("dispatches-container");
 
   const todayKey = `kq:checkin:${new Date().toISOString().slice(0, 10)}`;
+  const MY_NOTES_KEY = "kq:my_notes:v1";
+  const MY_REACTIONS_KEY = "kq:my_reactions:v1";
+  const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+  const REACTION_EMOJIS = ["❤️", "👍", "😮", "😂"];
+  let showOnlyMyNotes = false;
+  const myNotesBtn = document.getElementById("myNotesToggleBtn");
+
+  function loadJsonArray(key) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function rememberMyNote(item) {
+    if (!item || !item.text) return;
+    const list = loadJsonArray(MY_NOTES_KEY);
+    list.unshift({
+      id: item.id || null,
+      text: item.text,
+      location: item.location || "Karura Trail",
+      timestamp: item.timestamp || new Date().toISOString(),
+      resolved: Boolean(item.resolved),
+      reactions: item.reactions || {},
+    });
+    try {
+      localStorage.setItem(MY_NOTES_KEY, JSON.stringify(list.slice(0, 40)));
+    } catch {}
+  }
+
+  function isFreshNote(n) {
+    if (!n?.timestamp) return true;
+    const age = Date.now() - new Date(n.timestamp).getTime();
+    return Number.isNaN(age) || age <= SIX_HOURS_MS;
+  }
+
+  function getMyReactionsMap() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(MY_REACTIONS_KEY) || "{}");
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveMyReaction(noteId, emoji) {
+    try {
+      const map = getMyReactionsMap();
+      map[String(noteId)] = emoji;
+      localStorage.setItem(MY_REACTIONS_KEY, JSON.stringify(map));
+    } catch {}
+  }
 
   /** One note in the feed: what was seen, where, and when. Built with textContent only. */
   function createDispatchCard(item) {
@@ -3850,6 +3964,7 @@ function initJournalAndOfflineSync(mapController) {
 
     const card = document.createElement("article");
     card.className = "note-card flex gap-3 rounded-2xl bg-[#132216] p-3.5";
+    if (item.id) card.setAttribute("data-note-id", String(item.id));
 
     const badge = document.createElement("div");
     badge.className = `shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-lg ${
@@ -3875,17 +3990,94 @@ function initJournalAndOfflineSync(mapController) {
     p.textContent = text;
 
     body.append(meta, p);
+
+    if (item.id) {
+      const reactBar = document.createElement("div");
+      reactBar.className = "mt-2 flex flex-wrap items-center gap-1.5";
+      const reactions = item.reactions || {};
+      const myPicked = getMyReactionsMap()[String(item.id)];
+      REACTION_EMOJIS.forEach((em) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `react-pill ${myPicked === em ? "is-active" : ""}`;
+        btn.setAttribute("data-emoji", em);
+        btn.setAttribute("aria-label", `React ${em}`);
+        const count = Number(reactions[em] || 0);
+        btn.innerHTML = `<span aria-hidden="true">${em}</span><span class="react-count">${count > 0 ? count : ""}</span>`;
+        btn.addEventListener("click", async () => {
+          reactBar.querySelectorAll(".react-pill").forEach((b) => b.classList.remove("is-active"));
+          btn.classList.add("is-active");
+          saveMyReaction(item.id, em);
+          try {
+            const res = await fetchWithTimeout("/api/feedback/react", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ noteId: item.id, emoji: em }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.reactions) {
+              reactBar.querySelectorAll(".react-pill").forEach((b) => {
+                const key = b.getAttribute("data-emoji");
+                const c = Number(data.reactions[key] || 0);
+                const cEl = b.querySelector(".react-count");
+                if (cEl) cEl.textContent = c > 0 ? String(c) : "";
+              });
+            }
+          } catch {}
+        });
+        reactBar.appendChild(btn);
+      });
+      body.appendChild(reactBar);
+    }
+
     card.append(badge, body);
     return card;
   }
 
+  function renderNotesFeed() {
+    if (!dispatchesContainer) return;
+    dispatchesContainer.replaceChildren();
+    const list = showOnlyMyNotes
+      ? loadJsonArray(MY_NOTES_KEY)
+      : (AppState.trailNotes || []).filter(isFreshNote);
+
+    if (list.length === 0) {
+      const empty = document.createElement("p");
+      empty.id = "empty-notes-placeholder";
+      empty.className = "text-xs text-[#9ab8a4] bg-[#132216] rounded-2xl p-5 text-center shadow-[0_10px_28px_rgba(0,0,0,0.35)]";
+      empty.textContent = showOnlyMyNotes
+        ? "You haven't posted any trail whispers from this phone yet."
+        : "No trail whispers in the last 6 hours. Leave a note above for the next walker.";
+      dispatchesContainer.appendChild(empty);
+      return;
+    }
+
+    list.slice(0, 20).forEach((n) => {
+      dispatchesContainer.appendChild(
+        createDispatchCard({
+          id: n.id,
+          location: n.location || "Karura Trail",
+          time: n.timestamp
+            ? new Date(n.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+            : "Just now",
+          text: n.text,
+          resolved: n.resolved,
+          reactions: n.reactions || {},
+        }),
+      );
+    });
+  }
+
+  myNotesBtn?.addEventListener("click", () => {
+    showOnlyMyNotes = !showOnlyMyNotes;
+    myNotesBtn.setAttribute("aria-pressed", String(showOnlyMyNotes));
+    myNotesBtn.textContent = showOnlyMyNotes ? "All notes" : "My notes";
+    renderNotesFeed();
+  });
+
   function renderEmptyNotesState() {
     if (!dispatchesContainer || dispatchesContainer.children.length > 0) return;
-    const empty = document.createElement("p");
-    empty.id = "empty-notes-placeholder";
-    empty.className = "text-xs text-[#9ab8a4] bg-[#132216] rounded-2xl p-5 text-center shadow-[0_10px_28px_rgba(0,0,0,0.35)]";
-    empty.textContent = "No trail whispers yet today. Leave a note above for the next walker.";
-    dispatchesContainer.appendChild(empty);
+    renderNotesFeed();
   }
 
   showSkeletons(dispatchesContainer, 3);
@@ -3915,19 +4107,9 @@ function initJournalAndOfflineSync(mapController) {
         visitorCountEl.textContent = data.count.toLocaleString();
       }
       if (Array.isArray(data.notes) && data.notes.length > 0 && dispatchesContainer) {
-        AppState.trailNotes = data.notes;
+        AppState.trailNotes = data.notes.filter(isFreshNote);
         mapController?.markOverlayDirty();
-        document.getElementById("empty-notes-placeholder")?.remove();
-        data.notes.slice(0, 15).forEach((n) => {
-          dispatchesContainer.appendChild(
-            createDispatchCard({
-              location: n.location || "Karura Trail",
-              time: new Date(n.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-              text: n.text,
-              resolved: n.resolved,
-            }),
-          );
-        });
+        renderNotesFeed();
       }
     })
     .catch(() => {})
@@ -4016,15 +4198,22 @@ function initJournalAndOfflineSync(mapController) {
     publishBtn.disabled = true;
     const prog = runButtonProgress(publishBtn, { busy: "Posting…", done: "Posted", failed: "Not posted" });
 
-    const prependNoteToUI = (cleanText, timeLabel) => {
-      document.getElementById("empty-notes-placeholder")?.remove();
-      dispatchesContainer?.prepend(
-        createDispatchCard({
-          location: selectedOptionText,
-          time: timeLabel,
-          text: cleanText,
-        }),
-      );
+    const prependNoteToUI = (cleanText, timeLabel, noteObj = null) => {
+      rememberMyNote(noteObj || { text: cleanText, location: selectedOptionText, timestamp: new Date().toISOString() });
+      if (showOnlyMyNotes) {
+        renderNotesFeed();
+      } else {
+        document.getElementById("empty-notes-placeholder")?.remove();
+        dispatchesContainer?.prepend(
+          createDispatchCard({
+            id: noteObj?.id,
+            location: selectedOptionText,
+            time: timeLabel,
+            text: cleanText,
+            reactions: noteObj?.reactions || {},
+          }),
+        );
+      }
       if (noteInput) noteInput.value = "";
       if (charCount) charCount.textContent = "0/240";
     };
@@ -4071,7 +4260,7 @@ function initJournalAndOfflineSync(mapController) {
         showToast(body.reason || "Please keep notes clean.");
         prog.fail("Not posted");
       } else {
-        prependNoteToUI(body.note?.text || rawText, "Just now");
+        prependNoteToUI(body.note?.text || rawText, "Just now", body.note);
         if (body.note) {
           AppState.trailNotes.unshift(body.note);
           mapController?.markOverlayDirty();
@@ -4217,18 +4406,64 @@ async function shareAchievement(title, text) {
   }
 }
 
+function maybeUnlockWeeklyRegular() {
+  const badge = AppState.badges.find((b) => b.id === "weekly-regular");
+  if (!badge) return;
+  const weekly = typeof loadWalkHistory === "function" ? getWeeklyTotals(loadWalkHistory()) : { walks: 0 };
+  const count = Math.min(3, Number(weekly.walks || 0));
+  if (!badge.unlocked) {
+    badge.progressText = `${count} / 3 walks this week`;
+  }
+  if (count >= 3 && !badge.unlocked && isLive()) {
+    badge.unlocked = true;
+    badge.unlockedAt = new Date().toISOString();
+    badge.progressText = "3 walks this week";
+    awardXp(250);
+    renderBadgesGrid();
+    showToast("🗓️ Karura Regular stamp unlocked! (+250 XP)");
+  }
+}
+
 function renderBadgesGrid() {
   const grid = document.getElementById("badges-grid");
   if (!grid) return;
 
   const unlockedTotal = AppState.badges.filter((b) => b.unlocked).length;
   const remainingTotal = AppState.badges.length - unlockedTotal;
+  const allComplete = AppState.badges.length > 0 && unlockedTotal === AppState.badges.length;
   const uEl = document.getElementById("unlocked-count-text");
   const rEl = document.getElementById("remaining-count-text");
   const ratioEl = document.getElementById("badges-synced-ratio");
   if (uEl) uEl.textContent = `${unlockedTotal} Collected`;
   if (rEl) rEl.textContent = `${remainingTotal} To Go`;
   if (ratioEl) ratioEl.textContent = `${unlockedTotal} / ${AppState.badges.length}`;
+
+  const filterRow = document.getElementById("badgeFilterRow");
+  const sealTitle = document.getElementById("wangariSealTitle");
+  const sealSub = document.getElementById("wangariSealSub");
+  const sealChevron = document.getElementById("wangariSealChevron");
+  const moreNote = document.getElementById("passportMoreComingNote");
+
+  if (allComplete) {
+    if (sealTitle) sealTitle.textContent = "Wangari Maathai Seal · Unlocked!";
+    if (sealSub) {
+      sealSub.textContent = AppState.showAllStampsWhenComplete
+        ? "Showing all 9 stamps · Tap to collapse"
+        : "All 9 stamps collected · Tap to view all stamps";
+    }
+    if (sealChevron) sealChevron.textContent = AppState.showAllStampsWhenComplete ? "expand_less" : "expand_more";
+    const showExpanded = Boolean(AppState.showAllStampsWhenComplete);
+    grid.hidden = !showExpanded;
+    if (filterRow) filterRow.hidden = !showExpanded;
+    if (moreNote) moreNote.hidden = !showExpanded;
+  } else {
+    if (sealTitle) sealTitle.textContent = "Wangari Maathai Seal";
+    if (sealSub) sealSub.textContent = `Collect all ${AppState.badges.length} stamps to unlock`;
+    if (sealChevron) sealChevron.textContent = "chevron_right";
+    grid.hidden = false;
+    if (filterRow) filterRow.hidden = false;
+    if (moreNote) moreNote.hidden = true;
+  }
 
   const filtered = AppState.badges.filter(
     (b) => AppState.badgeFilter === "all" || b.category === AppState.badgeFilter,
@@ -4239,35 +4474,35 @@ function renderBadgesGrid() {
     const card = document.createElement("div");
     if (b.unlocked) {
       card.className =
-        "badge-card passport-stamp-unlocked btn-gummy rounded-2xl p-3 flex flex-col items-center text-center cursor-pointer";
+        "badge-card passport-stamp-card passport-stamp-unlocked btn-gummy rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer";
       card.innerHTML = `
-        <div class="w-full flex items-center justify-between mb-1">
+        <div class="w-full flex items-center justify-between gap-1 mb-1">
           <span class="text-[9px] font-mono font-bold text-[#1b683b]">${b.xpLabel}</span>
           <span class="passport-ink-seal text-[8px] font-mono px-1.5 py-0.5 rounded-full font-bold">STAMPED</span>
         </div>
-        <div class="w-10 h-10 rounded-xl bg-[#132216] text-[#e9d8a6] flex items-center justify-center text-xl my-0.5">
+        <div class="w-9 h-9 rounded-xl bg-[#132216] text-[#e9d8a6] flex items-center justify-center text-lg my-0.5">
           <span>${b.icon}</span>
         </div>
-        <h3 class="font-heading text-xs font-black text-[#0a140d] mt-1 truncate w-full">${b.title}</h3>
-        <p class="text-[10px] text-[#132216]/80 font-semibold truncate w-full">${b.desc}</p>
-        <div class="mt-2 px-2 py-1 rounded-lg bg-[#2d9d5c] w-full text-[#06140b] text-[9px] font-mono font-bold truncate">
+        <h3 class="font-heading text-[11px] font-black text-[#0a140d] mt-1 leading-tight w-full">${b.title}</h3>
+        <p class="text-[9.5px] text-[#132216]/80 font-semibold leading-tight mt-0.5 w-full">${b.desc}</p>
+        <div class="mt-1.5 px-1.5 py-0.5 rounded-lg bg-[#2d9d5c] w-full text-[#06140b] text-[8.5px] font-mono font-bold">
           ✓ ${b.unlockedAt ? new Date(b.unlockedAt).toLocaleDateString("en-KE", { month: "short", day: "numeric" }) : b.progressText}
         </div>
       `;
     } else {
       card.className =
-        "badge-card passport-stamp-locked btn-gummy rounded-2xl p-3 flex flex-col items-center text-center cursor-pointer";
+        "badge-card passport-stamp-card passport-stamp-locked btn-gummy rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer";
       card.innerHTML = `
-        <div class="w-full flex items-center justify-between mb-1">
+        <div class="w-full flex items-center justify-between gap-1 mb-1">
           <span class="text-[9px] font-mono text-[#e9d8a6]/70">${b.xpLabel}</span>
           <span class="bg-[#0a140d] text-[#9ab8a4] text-[8px] font-mono px-1.5 py-0.5 rounded-full">LOCKED</span>
         </div>
-        <div class="w-10 h-10 rounded-xl bg-[#0a140d] flex items-center justify-center text-xl my-0.5 grayscale opacity-55">
+        <div class="w-9 h-9 rounded-xl bg-[#0a140d] flex items-center justify-center text-lg my-0.5 grayscale opacity-55">
           <span>${b.icon}</span>
         </div>
-        <h3 class="font-heading text-xs font-bold text-[#e9d8a6] mt-1 truncate w-full">${b.title}</h3>
-        <p class="text-[10px] text-[#9ab8a4] truncate w-full">${b.desc}</p>
-        <div class="mt-2 px-2 py-1 rounded-lg bg-[#0a140d] w-full text-[#e9d8a6]/85 text-[9px] font-mono truncate">
+        <h3 class="font-heading text-[11px] font-bold text-[#e9d8a6] mt-1 leading-tight w-full">${b.title}</h3>
+        <p class="text-[9.5px] text-[#9ab8a4] leading-tight mt-0.5 w-full">${b.desc}</p>
+        <div class="mt-1.5 px-1.5 py-0.5 rounded-lg bg-[#0a140d] w-full text-[#e9d8a6]/85 text-[8.5px] font-mono">
           ${b.progressText}
         </div>
       `;
@@ -4290,15 +4525,21 @@ function initBadgesView() {
   });
 
   document.getElementById("wangari-medal-banner")?.addEventListener("click", () => {
+    const allComplete = AppState.badges.length > 0 && AppState.badges.every((b) => b.unlocked);
+    if (allComplete) {
+      AppState.showAllStampsWhenComplete = !AppState.showAllStampsWhenComplete;
+      renderBadgesGrid();
+      return;
+    }
     openBadgeModal({
       id: "wangari-medal",
       title: "Wangari Maathai Seal",
       icon: "🎖️",
       category: "Conservation",
       xpLabel: "+500 XP",
-      unlocked: AppState.badges.every((b) => b.unlocked),
+      unlocked: false,
       lore: "Honors Nobel Peace Prize Laureate Prof. Wangari Maathai, whose Green Belt Movement saved Karura Forest.",
-      perk: "Collect all passport stamps across Karura to unlock",
+      perk: `Collect all ${AppState.badges.length} passport stamps across Karura to unlock`,
     });
   });
 
@@ -5244,6 +5485,7 @@ function bootSpa() {
   safeRun(() => initDisplayPreferences());
   safeRun(() => initGpsCalibrator());
   safeRun(() => renderWalkHistoryUI());
+  safeRun(() => maybeUnlockWeeklyRegular());
   safeRun(() => AppState.rebakeMapTheme?.());
   safeRun(() => initSocketAndPartyLobby(mapController));
   safeRun(() => initJournalAndOfflineSync(mapController));

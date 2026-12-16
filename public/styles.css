@@ -216,6 +216,41 @@ html.kq-sunlight .intro-splash-bg {
   pointer-events: none;
 }
 
+/* Real Postage Stamp Styling for Passport Grid */
+.passport-stamp-card {
+  position: relative;
+  border-radius: 0.9rem !important;
+  outline: 2px dashed rgba(27, 104, 59, 0.35);
+  outline-offset: -5px;
+}
+.passport-stamp-locked.passport-stamp-card {
+  outline-color: rgba(233, 216, 166, 0.22);
+}
+html.kq-sunlight .passport-stamp-locked.passport-stamp-card {
+  outline-color: rgba(15, 36, 22, 0.2);
+}
+
+/* Reaction Pills on Trail Whispers */
+.react-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 9999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(233, 216, 166, 0.08);
+  color: var(--kq-text);
+  border: 1px solid var(--kq-line);
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+.react-pill:active { transform: scale(1.14); }
+.react-pill.is-active {
+  background: rgba(45, 157, 92, 0.22);
+  border-color: var(--kq-leaf);
+}
+
 /* Passport Filter Pills (clean contrast in both Dark & Light mode) */
 .badge-filter-btn {
   display: inline-flex;

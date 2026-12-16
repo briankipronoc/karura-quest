@@ -413,19 +413,22 @@
       </div>
     </div>
 
-    <div class="grid grid-cols-3 gap-2">
-      <button type="button" data-ping="Regroup at my spot!" class="group-ping-btn btn-gummy btn-matte-tile touch-target-44 py-3 px-2 rounded-2xl flex flex-col items-center justify-center gap-1">
-        <span class="text-lg" aria-hidden="true">📍</span>
-        <span class="font-heading font-black text-[11px] text-[#a7f3d0]">Regroup</span>
-      </button>
-      <button type="button" data-ping="Meet at Waterfall (J14)" class="group-ping-btn btn-gummy btn-matte-tile touch-target-44 py-3 px-2 rounded-2xl flex flex-col items-center justify-center gap-1">
-        <span class="text-lg" aria-hidden="true">🌊</span>
-        <span class="font-heading font-black text-[11px] text-[#e9d8a6]">Waterfall</span>
-      </button>
-      <button type="button" data-ping="At Gate A Parking (J1)" class="group-ping-btn btn-gummy btn-matte-tile touch-target-44 py-3 px-2 rounded-2xl flex flex-col items-center justify-center gap-1">
-        <span class="text-lg" aria-hidden="true">⛩️</span>
-        <span class="font-heading font-black text-[11px] text-[#f59e0b]">Gate A</span>
-      </button>
+    <div class="space-y-1.5">
+      <p class="text-[11px] font-bold text-[#9ab8a4] px-1">Tap to ping everyone in your party on the map:</p>
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" data-ping="Regroup at my spot!" class="group-ping-btn btn-gummy btn-matte-tile touch-target-44 py-2.5 px-2 rounded-2xl flex flex-col items-center justify-center gap-1">
+          <span class="text-lg" aria-hidden="true">📍</span>
+          <span class="font-heading font-black text-[11px] text-[#a7f3d0]">Regroup</span>
+        </button>
+        <button type="button" data-ping="Meet at Waterfall (J14)" class="group-ping-btn btn-gummy btn-matte-tile touch-target-44 py-2.5 px-2 rounded-2xl flex flex-col items-center justify-center gap-1">
+          <span class="text-lg" aria-hidden="true">🌊</span>
+          <span class="font-heading font-black text-[11px] text-[#e9d8a6]">Waterfall</span>
+        </button>
+        <button type="button" data-ping="At Gate A Parking (J1)" class="group-ping-btn btn-gummy btn-matte-tile touch-target-44 py-2.5 px-2 rounded-2xl flex flex-col items-center justify-center gap-1">
+          <span class="text-lg" aria-hidden="true">⛩️</span>
+          <span class="font-heading font-black text-[11px] text-[#f59e0b]">Gate A</span>
+        </button>
+      </div>
     </div>
 
     <!-- NFC Beam (Android Chrome + Physical NFC Tags) -->
@@ -571,7 +574,7 @@
           <div class="text-[9px] text-[#9ab8a4]">bpm (est.)</div>
         </div>
         <div>
-          <div id="finish-jct-val" class="font-mono text-[11px] font-bold text-[#2d9d5c]">0 / 8</div>
+          <div id="finish-jct-val" class="font-mono text-[11px] font-bold text-[#2d9d5c]">0 / 9</div>
           <div class="text-[9px] text-[#9ab8a4]">Stamps</div>
         </div>
       </div>
@@ -941,17 +944,23 @@
           </div>
         </div>
 
-        <!-- Right Column (PC) / Bottom (Phone): Live Trail Feed + Recent Walks -->
+        <!-- Right Column (PC) / Bottom (Phone): Live Trail Feed (6h expiry + reactions) + Recent Walks -->
         <div class="flex flex-col gap-4">
-          <div class="flex flex-col gap-3">
-            <div class="flex items-center justify-between px-1">
-              <h3 class="font-heading text-base font-black text-[#ecfdf5]">On the trail today</h3>
-              <div class="flex items-center gap-1.5 bg-[#0a140d] px-3 py-1 rounded-full text-[#a7f3d0]">
-                <span id="feed-sync-icon" class="material-symbols-outlined text-[14px] text-[#2d9d5c]" aria-hidden="true">backpack</span>
-                <span id="feed-sync-badge" class="font-heading font-bold text-[11px]">Saved to pack</span>
+          <div class="flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2 px-1 flex-wrap">
+              <div class="flex items-center gap-2">
+                <h3 class="font-heading text-base font-black text-[#ecfdf5]">On the trail</h3>
+                <span class="font-mono text-[10px] text-[#9ab8a4]">6h live</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="myNotesToggleBtn" type="button" aria-pressed="false" class="kq-btn kq-btn-ghost kq-btn-sm">My notes</button>
+                <div class="flex items-center gap-1 bg-[#0a140d] px-2.5 py-1 rounded-full text-[#a7f3d0]">
+                  <span id="feed-sync-icon" class="material-symbols-outlined text-[13px] text-[#2d9d5c]" aria-hidden="true">backpack</span>
+                  <span id="feed-sync-badge" class="font-heading font-bold text-[10px]">Saved to pack</span>
+                </div>
               </div>
             </div>
-            <div id="dispatches-container" class="flex flex-col gap-3"></div>
+            <div id="dispatches-container" class="flex flex-col gap-2.5"></div>
           </div>
 
           <!-- Recent Walks summary right inside Trail Log too -->
@@ -975,104 +984,106 @@
   <section id="view-badges" data-view="badges" hidden class="spa-view kq-map-overlay-view fixed inset-0 z-35 overflow-y-auto pt-safe pb-28 px-3">
     <div class="kq-map-overlay-card flex flex-col gap-4 p-5 w-full max-w-lg mx-auto my-2">
 
-      <!-- Display Preferences: Big Text, Light/Auto Theme & Voice Cues -->
-      <div class="flex items-center justify-between gap-2">
-        <button id="toggleBigTextBtn" type="button" aria-pressed="false" class="kq-btn kq-btn-ghost kq-btn-sm flex-1">
-          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">format_size</span>
-          <span>Big text</span>
-        </button>
-        <button id="toggleSunlightBtn" type="button" aria-pressed="false" class="kq-btn kq-btn-ghost kq-btn-sm flex-1">
-          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">wb_sunny</span>
-          <span id="themeToggleLabel">Light mode</span>
-        </button>
-        <button id="toggleVoiceBtn" type="button" aria-pressed="false" class="kq-btn kq-btn-ghost kq-btn-sm flex-1">
-          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">record_voice_over</span>
-          <span>Voice cues</span>
+      <!-- Display Preferences + Change Name/ICE right below -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <button id="toggleBigTextBtn" type="button" aria-pressed="false" class="kq-btn kq-btn-ghost kq-btn-sm flex-1">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">format_size</span>
+            <span>Big text</span>
+          </button>
+          <button id="toggleSunlightBtn" type="button" aria-pressed="false" class="kq-btn kq-btn-ghost kq-btn-sm flex-1">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">wb_sunny</span>
+            <span id="themeToggleLabel">Light mode</span>
+          </button>
+          <button id="toggleVoiceBtn" type="button" aria-pressed="false" class="kq-btn kq-btn-ghost kq-btn-sm flex-1">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">record_voice_over</span>
+            <span>Voice cues</span>
+          </button>
+        </div>
+        <button id="switchProfileBtn" type="button" class="kq-btn kq-btn-ghost kq-btn-sm w-full">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">person</span>
+          <span>Change Explorer Name or ICE Contact</span>
         </button>
       </div>
 
-      <!-- Passport Cover Emblem & Explorer Credentials (compact) -->
-      <div class="passport-cover-card p-3.5 space-y-2.5">
+      <!-- Passport Cover Emblem & Explorer Credentials (ultra-compact) -->
+      <div class="passport-cover-card p-3 space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-[#e9d8a6] text-[#0a140d] flex items-center justify-center text-lg" aria-hidden="true">🛂</div>
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-[#e9d8a6] text-[#0a140d] flex items-center justify-center text-base" aria-hidden="true">🛂</div>
             <div>
-              <div class="font-mono text-[9px] tracking-widest uppercase text-[#e9d8a6]/80">Republic of Canopy</div>
-              <h1 class="font-heading text-lg font-black text-[#e9d8a6] leading-tight">Explorer's Passport</h1>
+              <div class="font-mono text-[8px] tracking-widest uppercase text-[#e9d8a6]/80">Republic of Canopy</div>
+              <h1 class="font-heading text-base font-black text-[#e9d8a6] leading-tight">Explorer's Passport</h1>
             </div>
           </div>
-          <span id="badges-level-pill" class="bg-[#2d9d5c] text-[#06140b] text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full">LVL 1</span>
+          <span id="badges-level-pill" class="bg-[#2d9d5c] text-[#06140b] text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full">LVL 1</span>
         </div>
 
         <!-- Warm Sand Parchment Identity Strip inside Passport -->
-        <div class="passport-parchment-page p-3 space-y-2">
+        <div class="passport-parchment-page p-2.5 space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <div class="font-mono text-[9px] uppercase tracking-wider text-[#1b683b] font-bold">Bearer</div>
-              <span id="badges-player-name" class="font-heading text-base font-black text-[#0a140d] block leading-tight">Explorer</span>
+              <div class="font-mono text-[8px] uppercase tracking-wider text-[#1b683b] font-bold">Bearer</div>
+              <span id="badges-player-name" class="font-heading text-sm font-black text-[#0a140d] block leading-tight">Explorer</span>
             </div>
             <div class="text-right">
-              <div id="total-xp-text" class="font-mono text-xs font-bold text-[#1b683b]">0 XP</div>
+              <div id="total-xp-text" class="font-mono text-[11px] font-bold text-[#1b683b]">0 XP</div>
               <div class="font-heading text-[10px] font-bold text-[#132216]/75">
-                <span id="unlocked-count-text">0 Collected</span> · <span id="remaining-count-text">8 To Go</span>
+                <span id="unlocked-count-text">0 Collected</span> · <span id="remaining-count-text">9 To Go</span>
               </div>
             </div>
           </div>
 
-          <div class="space-y-1">
-            <div class="flex justify-between text-[10px] font-mono font-bold text-[#132216]/80">
+          <div class="space-y-0.5">
+            <div class="flex justify-between text-[9px] font-mono font-bold text-[#132216]/80">
               <span>Passport XP</span>
               <span id="xp-progress-text">0 / 500 XP</span>
             </div>
-            <div class="w-full bg-[#132216]/20 h-2 rounded-full overflow-hidden">
+            <div class="w-full bg-[#132216]/20 h-1.5 rounded-full overflow-hidden">
               <div id="xp-progress-bar" class="h-full bg-[#2d9d5c] transition-all duration-500 rounded-full" style="width: 0%;"></div>
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-2 pt-0.5 text-center">
-            <div class="bg-[#132216] rounded-xl py-2 px-1 text-[#ecfdf5]">
-              <div id="badges-dist-stat" class="font-mono text-[#a7f3d0] font-bold text-xs">0.0 km</div>
+          <div class="grid grid-cols-3 gap-1.5 pt-0.5 text-center">
+            <div class="bg-[#132216] rounded-xl py-1.5 px-1 text-[#ecfdf5]">
+              <div id="badges-dist-stat" class="font-mono text-[#a7f3d0] font-bold text-[11px]">0.0 km</div>
               <div class="text-[9px] text-[#e9d8a6]/80">Distance</div>
             </div>
-            <div class="bg-[#132216] rounded-xl py-2 px-1 text-[#ecfdf5]">
-              <div id="badges-synced-ratio" class="font-mono text-[#e9d8a6] font-bold text-xs">0 / 8</div>
+            <div class="bg-[#132216] rounded-xl py-1.5 px-1 text-[#ecfdf5]">
+              <div id="badges-synced-ratio" class="font-mono text-[#e9d8a6] font-bold text-[11px]">0 / 9</div>
               <div class="text-[9px] text-[#a7f3d0]/80">Stamps</div>
             </div>
-            <button id="bragToFriendsBtn" type="button" class="btn-gummy btn-matte-leaf rounded-xl py-1.5 px-2 flex flex-col items-center justify-center">
-              <div class="font-heading font-black text-[11px] flex items-center gap-1">
-                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">share</span> Share
+            <button id="bragToFriendsBtn" type="button" class="btn-gummy btn-matte-leaf rounded-xl py-1 px-2 flex flex-col items-center justify-center">
+              <div class="font-heading font-black text-[10px] flex items-center gap-1">
+                <span class="material-symbols-outlined text-[13px]" aria-hidden="true">share</span> Share
               </div>
-              <div class="text-[9px] font-bold opacity-85">Stamp Card</div>
+              <div class="text-[8px] font-bold opacity-85">Stamp Card</div>
             </button>
           </div>
         </div>
       </div>
 
       <!-- Passport Page Filter Tabs (always visible, wraps cleanly) -->
-      <div class="w-full flex flex-wrap items-center gap-1.5 shrink-0">
-        <button type="button" class="badge-filter-btn badge-filter-active px-3.5 py-1.5 rounded-full font-heading font-black text-xs" data-category="all">All Stamps</button>
-        <button type="button" class="badge-filter-btn px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="trails">Trails</button>
-        <button type="button" class="badge-filter-btn px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="wildlife">Wildlife</button>
-        <button type="button" class="badge-filter-btn px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="social">Party</button>
+      <div id="badgeFilterRow" class="w-full flex flex-wrap items-center gap-1.5 shrink-0">
+        <button type="button" class="badge-filter-btn badge-filter-active px-3 py-1 rounded-full font-heading font-black text-xs" data-category="all">All Stamps</button>
+        <button type="button" class="badge-filter-btn px-3 py-1 rounded-full font-heading font-bold text-xs" data-category="trails">Trails</button>
+        <button type="button" class="badge-filter-btn px-3 py-1 rounded-full font-heading font-bold text-xs" data-category="wildlife">Wildlife</button>
+        <button type="button" class="badge-filter-btn px-3 py-1 rounded-full font-heading font-bold text-xs" data-category="social">Party</button>
       </div>
 
-      <!-- Sticker Book Stamp Grid (3 per row on larger screens, compact) -->
-      <div id="badges-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full"></div>
+      <!-- Sticker Book Stamp Grid (3 per row, real postage stamp style) -->
+      <div id="badges-grid" class="grid grid-cols-3 gap-2 w-full"></div>
 
-      <!-- Wangari Maathai Seal -->
+      <!-- Wangari Maathai Seal (expands/collapses all unlocked stamps when 9/9 complete) -->
       <div id="wangari-medal-banner" role="button" tabindex="0" class="btn-gummy w-full cursor-pointer passport-parchment-page p-3.5 flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-[#2d9d5c] text-[#06140b] flex items-center justify-center shrink-0 text-xl" aria-hidden="true">🎖️</div>
         <div class="min-w-0 flex-1">
-          <h3 class="font-heading text-sm font-black text-[#0a140d] truncate">Wangari Maathai Seal</h3>
-          <p class="text-xs text-[#1b683b] font-bold truncate">Collect all 8 Karura passport stamps</p>
+          <h3 id="wangariSealTitle" class="font-heading text-sm font-black text-[#0a140d]">Wangari Maathai Seal</h3>
+          <p id="wangariSealSub" class="text-xs text-[#1b683b] font-bold">Collect all 9 Karura passport stamps</p>
         </div>
-        <span class="material-symbols-outlined text-[#1b683b] text-[20px]" aria-hidden="true">chevron_right</span>
+        <span id="wangariSealChevron" class="material-symbols-outlined text-[#1b683b] text-[20px]" aria-hidden="true">chevron_right</span>
       </div>
-
-      <button id="switchProfileBtn" type="button" class="kq-btn kq-btn-ghost kq-btn-sm w-full">
-        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
-        <span>Change Explorer Name or ICE Contact</span>
-      </button>
+      <p id="passportMoreComingNote" hidden class="text-[11px] font-mono text-center text-[#9ab8a4]">✨ More Karura Passport stamps coming soon…</p>
 
     </div>
   </section>

@@ -98,6 +98,13 @@ function createKaruraServer({
       response_json TEXT NOT NULL,
       created_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS note_reactions (
+      note_id INTEGER NOT NULL,
+      emoji TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (note_id, emoji)
+    );
   `);
 
   // Ensure v1.1 databases gain `resolved` and `resolved_at` columns seamlessly
@@ -164,6 +171,23 @@ function createKaruraServer({
     )
   `);
 
+  const stmtUpsertReaction = db.prepare(`
+    INSERT INTO note_reactions (note_id, emoji, count) VALUES (?, ?, 1)
+    ON CONFLICT(note_id, emoji) DO UPDATE SET count = count + 1
+    RETURNING note_id AS noteId, emoji, count
+  `);
+  const stmtListReactionsForNote = db.prepare(
+    "SELECT emoji, count FROM note_reactions WHERE note_id = ?",
+  );
+
+  function getReactionsMap(noteId) {
+    const out = {};
+    for (const row of stmtListReactionsForNote.all(noteId)) {
+      out[row.emoji] = Number(row.count) || 0;
+    }
+    return out;
+  }
+
   function formatNoteRow(r) {
     return {
       id: Number(r.id),
@@ -177,6 +201,7 @@ function createKaruraServer({
       resolved: Boolean(r.resolved),
       resolvedAt: r.resolvedAt || null,
       timestamp: r.timestamp,
+      reactions: getReactionsMap(Number(r.id)),
     };
   }
 
@@ -198,8 +223,17 @@ function createKaruraServer({
     return row ? Number(row.count) : 0;
   }
 
+  const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+
   function getRecentNotes() {
-    return stmtListRecentNotes.all().map(formatNoteRow);
+    const cutoff = Date.now() - SIX_HOURS_MS;
+    return stmtListRecentNotes
+      .all()
+      .filter((r) => {
+        const t = Date.parse(r.timestamp);
+        return !Number.isFinite(t) || t >= cutoff;
+      })
+      .map(formatNoteRow);
   }
 
   const hits = new Map();
@@ -301,6 +335,7 @@ function createKaruraServer({
           resolved: false,
           resolvedAt: null,
           timestamp,
+          reactions: {},
         };
 
         const out = {
@@ -313,6 +348,20 @@ function createKaruraServer({
 
         try { realtime?.io?.emit("trail:note", note); } catch {}
         return send(res, 201, out);
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/feedback/react") {
+        const body = await readBody(req).catch(() => ({}));
+        const noteId = Number(body?.noteId);
+        const emoji = String(body?.emoji || "");
+        const ALLOWED_REACTIONS = new Set(["❤️", "👍", "😮", "😂"]);
+        if (!Number.isInteger(noteId) || noteId <= 0 || !ALLOWED_REACTIONS.has(emoji)) {
+          return send(res, 400, { error: "Invalid note reaction." });
+        }
+        stmtUpsertReaction.get(noteId, emoji);
+        const reactions = getReactionsMap(noteId);
+        try { realtime?.io?.emit("trail:note_reacted", { noteId, reactions }); } catch {}
+        return send(res, 200, { ok: true, noteId, reactions });
       }
 
       // Requirement 1: KFEET Ranger Moderation & Hazard Resolution (`PATCH /api/feedback/:id/resolve`)

@@ -174,3 +174,49 @@ test("KFEET Ranger PIN protection and real-time hazard resolution (PATCH /api/fe
   assert.equal(stats.notes[0].id, note.id);
   assert.equal(stats.notes[0].resolved, true);
 });
+
+test("POST /api/feedback/react persists emoji reactions and rejects unsupported emojis", async (t) => {
+  const { dbPath, cleanup } = createTempDbPath();
+  t.after(cleanup);
+  const server = createKaruraServer({ dbPath });
+  t.after(() => server.closeAll());
+
+  const postRes = await server.inject({
+    method: "POST",
+    url: "/api/feedback",
+    headers: { "content-type": "application/json" },
+    body: {
+      text: "Spotted Sykes monkeys near Lily Lake",
+      location: "Lily Lake (J7)",
+      junctionId: "lily-lake-promenade",
+      clientId: "react-note-1",
+    },
+  });
+  assert.equal(postRes.status, 201);
+  const { note } = await postRes.json();
+
+  const badReact = await server.inject({
+    method: "POST",
+    url: "/api/feedback/react",
+    headers: { "content-type": "application/json" },
+    body: { noteId: note.id, emoji: "💀" },
+  });
+  assert.equal(badReact.status, 400);
+
+  const okReact = await server.inject({
+    method: "POST",
+    url: "/api/feedback/react",
+    headers: { "content-type": "application/json" },
+    body: { noteId: note.id, emoji: "❤️" },
+  });
+  assert.equal(okReact.status, 200);
+  const reactBody = await okReact.json();
+  assert.equal(reactBody.ok, true);
+  assert.equal(reactBody.reactions["❤️"], 1);
+
+  const statsRes = await server.inject({ method: "GET", url: "/api/stats" });
+  const stats = await statsRes.json();
+  const found = stats.notes.find((n) => n.id === note.id);
+  assert.ok(found);
+  assert.equal(found.reactions["❤️"], 1);
+});
