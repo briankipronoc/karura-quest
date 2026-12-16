@@ -219,18 +219,31 @@ html.kq-sunlight .intro-splash-bg {
 /* Unified Map-Overlay Views (Trail Log & Passport sit as solid cards over the blurred live map) */
 .kq-map-overlay-view {
   z-index: 35;
-  background: rgba(5, 11, 7, 0.56) !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background-color: rgba(5, 11, 7, 0.62) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 html.kq-sunlight .kq-map-overlay-view {
-  background: rgba(231, 223, 208, 0.62) !important;
+  background-color: rgba(231, 223, 208, 0.52) !important;
 }
 .kq-map-overlay-card {
   background-color: var(--kq-surface-card);
   border-radius: 2rem;
   box-shadow: var(--kq-shadow-sheet);
   border: 1px solid var(--kq-line);
+}
+@media (min-width: 640px) {
+  .kq-map-overlay-view:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 5.5rem;
+  }
+  .kq-map-overlay-card {
+    max-height: calc(100dvh - 7.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
 html.kq-sunlight .kq-map-overlay-card {
   background-color: #fffdf7;
@@ -897,7 +910,7 @@ html.kq-sunlight {
   --kq-shadow-sheet: 0 18px 48px rgba(15, 36, 22, 0.22);
 }
 html.kq-sunlight body,
-html.kq-sunlight .spa-view {
+html.kq-sunlight .spa-view:not(.kq-map-overlay-view) {
   background-color: var(--kq-surface) !important;
   color: var(--kq-text) !important;
 }
