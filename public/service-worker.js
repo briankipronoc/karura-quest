@@ -9,7 +9,7 @@
  *      (`karura-offline-sync`) or when notified via `postMessage({ type: "FLUSH_OFFLINE_QUEUE" })`.
  */
 
-const CACHE_VERSION = "karura-quest-v28";
+const CACHE_VERSION = "karura-quest-v29";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const API_CACHE = `${CACHE_VERSION}-api`;
 
@@ -30,6 +30,7 @@ const PRECACHE_ASSETS = [
   "/",
   "/index.html",
   "/app.js",
+  "/tailwind.css",
   "/styles.css",
   "/manifest.json",
   "/icon.svg",
@@ -59,6 +60,7 @@ const PRECACHE_ASSETS = [
   "/js/walk-session.js",
   "/js/walk-history.js",
   "/js/motion.js",
+  "/js/fallback-map.js",
 ];
 
 // 1. Install: pre-cache all static shell & map assets
