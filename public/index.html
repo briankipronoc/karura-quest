@@ -991,92 +991,82 @@
         </button>
       </div>
 
-      <!-- Passport Cover Emblem & Explorer Credentials -->
-      <div class="passport-cover-card p-5 space-y-4">
+      <!-- Passport Cover Emblem & Explorer Credentials (compact) -->
+      <div class="passport-cover-card p-3.5 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
-            <div class="w-11 h-11 rounded-2xl bg-[#e9d8a6] text-[#0a140d] flex items-center justify-center text-2xl shadow-md" aria-hidden="true">🛂</div>
+            <div class="w-9 h-9 rounded-xl bg-[#e9d8a6] text-[#0a140d] flex items-center justify-center text-lg" aria-hidden="true">🛂</div>
             <div>
-              <div class="font-mono text-[10px] tracking-widest uppercase text-[#e9d8a6]/80">Republic of Canopy</div>
-              <h1 class="font-heading text-xl font-black text-[#e9d8a6] leading-tight">Explorer's Passport</h1>
+              <div class="font-mono text-[9px] tracking-widest uppercase text-[#e9d8a6]/80">Republic of Canopy</div>
+              <h1 class="font-heading text-lg font-black text-[#e9d8a6] leading-tight">Explorer's Passport</h1>
             </div>
           </div>
-          <span id="badges-level-pill" class="bg-[#2d9d5c] text-[#06140b] text-xs font-mono font-bold px-3 py-1 rounded-full shadow">LVL 1</span>
+          <span id="badges-level-pill" class="bg-[#2d9d5c] text-[#06140b] text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full">LVL 1</span>
         </div>
 
         <!-- Warm Sand Parchment Identity Strip inside Passport -->
-        <div class="passport-parchment-page p-4 space-y-3">
+        <div class="passport-parchment-page p-3 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <div class="font-mono text-[10px] uppercase tracking-wider text-[#1b683b] font-bold">Bearer</div>
-              <span id="badges-player-name" class="font-heading text-lg font-black text-[#0a140d] block leading-tight">Explorer</span>
+              <div class="font-mono text-[9px] uppercase tracking-wider text-[#1b683b] font-bold">Bearer</div>
+              <span id="badges-player-name" class="font-heading text-base font-black text-[#0a140d] block leading-tight">Explorer</span>
             </div>
             <div class="text-right">
-              <div id="total-xp-text" class="font-mono text-sm font-bold text-[#1b683b]">0 XP</div>
-              <div class="font-heading text-[11px] font-bold text-[#132216]/75">
+              <div id="total-xp-text" class="font-mono text-xs font-bold text-[#1b683b]">0 XP</div>
+              <div class="font-heading text-[10px] font-bold text-[#132216]/75">
                 <span id="unlocked-count-text">0 Collected</span> · <span id="remaining-count-text">8 To Go</span>
               </div>
             </div>
           </div>
 
           <div class="space-y-1">
-            <div class="flex justify-between text-[11px] font-mono font-bold text-[#132216]/80">
+            <div class="flex justify-between text-[10px] font-mono font-bold text-[#132216]/80">
               <span>Passport XP</span>
               <span id="xp-progress-text">0 / 500 XP</span>
             </div>
-            <div class="w-full bg-[#132216]/20 h-2.5 rounded-full overflow-hidden">
+            <div class="w-full bg-[#132216]/20 h-2 rounded-full overflow-hidden">
               <div id="xp-progress-bar" class="h-full bg-[#2d9d5c] transition-all duration-500 rounded-full" style="width: 0%;"></div>
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-2 pt-1 text-center">
-            <div class="bg-[#132216] rounded-2xl py-2.5 px-1 text-[#ecfdf5]">
+          <div class="grid grid-cols-3 gap-2 pt-0.5 text-center">
+            <div class="bg-[#132216] rounded-xl py-2 px-1 text-[#ecfdf5]">
               <div id="badges-dist-stat" class="font-mono text-[#a7f3d0] font-bold text-xs">0.0 km</div>
-              <div class="text-[10px] text-[#e9d8a6]/80">Distance</div>
+              <div class="text-[9px] text-[#e9d8a6]/80">Distance</div>
             </div>
-            <div class="bg-[#132216] rounded-2xl py-2.5 px-1 text-[#ecfdf5]">
+            <div class="bg-[#132216] rounded-xl py-2 px-1 text-[#ecfdf5]">
               <div id="badges-synced-ratio" class="font-mono text-[#e9d8a6] font-bold text-xs">0 / 8</div>
-              <div class="text-[10px] text-[#a7f3d0]/80">Stamps</div>
+              <div class="text-[9px] text-[#a7f3d0]/80">Stamps</div>
             </div>
-            <button id="bragToFriendsBtn" type="button" class="btn-gummy btn-matte-leaf rounded-2xl py-2 px-2 flex flex-col items-center justify-center">
-              <div class="font-heading font-black text-xs flex items-center gap-1">
-                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">share</span> Share
+            <button id="bragToFriendsBtn" type="button" class="btn-gummy btn-matte-leaf rounded-xl py-1.5 px-2 flex flex-col items-center justify-center">
+              <div class="font-heading font-black text-[11px] flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">share</span> Share
               </div>
-              <div class="text-[10px] font-bold opacity-85">Stamp Card</div>
+              <div class="text-[9px] font-bold opacity-85">Stamp Card</div>
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Passport Page Filter Tabs -->
-      <div class="w-full overflow-x-auto py-0.5 flex items-center gap-2">
-        <button type="button" class="badge-filter-btn badge-filter-active shrink-0 px-3.5 py-1.5 rounded-full font-heading font-black text-xs" data-category="all">All Stamps</button>
-        <button type="button" class="badge-filter-btn shrink-0 px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="trails">Trails</button>
-        <button type="button" class="badge-filter-btn shrink-0 px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="wildlife">Wildlife</button>
-        <button type="button" class="badge-filter-btn shrink-0 px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="social">Party</button>
+      <!-- Passport Page Filter Tabs (always visible, wraps cleanly) -->
+      <div class="w-full flex flex-wrap items-center gap-1.5 shrink-0">
+        <button type="button" class="badge-filter-btn badge-filter-active px-3.5 py-1.5 rounded-full font-heading font-black text-xs" data-category="all">All Stamps</button>
+        <button type="button" class="badge-filter-btn px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="trails">Trails</button>
+        <button type="button" class="badge-filter-btn px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="wildlife">Wildlife</button>
+        <button type="button" class="badge-filter-btn px-3.5 py-1.5 rounded-full font-heading font-bold text-xs" data-category="social">Party</button>
       </div>
 
       <!-- Sticker Book Stamp Grid (3 per row on larger screens, compact) -->
       <div id="badges-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full"></div>
 
       <!-- Wangari Maathai Seal -->
-      <div id="wangari-medal-banner" role="button" tabindex="0" class="btn-gummy w-full cursor-pointer passport-parchment-page p-4 flex items-center gap-3">
-        <div class="w-12 h-12 rounded-2xl bg-[#2d9d5c] text-[#06140b] flex items-center justify-center shrink-0 text-2xl shadow-md" aria-hidden="true">🎖️</div>
+      <div id="wangari-medal-banner" role="button" tabindex="0" class="btn-gummy w-full cursor-pointer passport-parchment-page p-3.5 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-[#2d9d5c] text-[#06140b] flex items-center justify-center shrink-0 text-xl" aria-hidden="true">🎖️</div>
         <div class="min-w-0 flex-1">
           <h3 class="font-heading text-sm font-black text-[#0a140d] truncate">Wangari Maathai Seal</h3>
           <p class="text-xs text-[#1b683b] font-bold truncate">Collect all 8 Karura passport stamps</p>
         </div>
-        <span class="material-symbols-outlined text-[#1b683b] text-[22px]" aria-hidden="true">chevron_right</span>
-      </div>
-
-      <!-- Weekly Totals, Favorite Trail Counts & Walk History -->
-      <div class="rounded-2xl bg-[#132216] p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="font-heading text-[15px] font-black text-[#ecfdf5]">Your recent walks</h2>
-          <span id="weeklyTotalsBar" class="font-mono text-[11px] font-bold text-[#a7f3d0]">This week: 0.0 km</span>
-        </div>
-        <div id="trailCountsList" class="flex items-center gap-1.5 overflow-x-auto py-0.5"></div>
-        <div id="walkHistoryList" class="space-y-2 text-xs"></div>
+        <span class="material-symbols-outlined text-[#1b683b] text-[20px]" aria-hidden="true">chevron_right</span>
       </div>
 
       <button id="switchProfileBtn" type="button" class="kq-btn kq-btn-ghost kq-btn-sm w-full">
@@ -1316,8 +1306,8 @@
     </div>
   </div>
 
-  <!-- FLOATING PILL BOTTOM NAVIGATION BAR -->
-  <nav id="bottom-nav" hidden aria-label="Primary" style="bottom: max(calc(env(safe-area-inset-bottom, 0px) + 0.5rem), 0.7rem);" class="bottom-nav-pill fixed left-1/2 -translate-x-1/2 z-40">
+  <!-- FLOATING PILL BOTTOM NAVIGATION BAR (always sharp & accessible above sheets) -->
+  <nav id="bottom-nav" hidden aria-label="Primary" style="bottom: max(calc(env(safe-area-inset-bottom, 0px) + 0.5rem), 0.7rem);" class="bottom-nav-pill fixed left-1/2 -translate-x-1/2 z-[65]">
     <div class="bottom-nav-track flex items-center justify-around gap-1 px-1.5 py-1">
       <span class="nav-indicator" aria-hidden="true"></span>
       <button type="button" data-nav="map" class="nav-tab nav-tab-active">
