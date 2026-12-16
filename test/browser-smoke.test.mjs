@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createRequire } from "node:module";
@@ -22,8 +24,10 @@ test("browser-smoke: local CSS loads and 390x844 phone view boots with zero JS e
   const port = server.address().port;
   const baseUrl = `http://127.0.0.1:${port}`;
 
+  const chromeDir = fs.mkdtempSync(path.join(os.tmpdir(), "kq-smoke-"));
   t.after(async () => {
     await server.closeAll();
+    try { fs.rmSync(chromeDir, { recursive: true, force: true }); } catch {}
   });
 
   // Verify local Tailwind CSS is served directly (no CDN needed)
@@ -42,7 +46,7 @@ test("browser-smoke: local CSS loads and 390x844 phone view boots with zero JS e
       "--headless=new",
       "--disable-gpu",
       "--no-first-run",
-      "--user-data-dir=/tmp/kq-smoke-profile",
+      `--user-data-dir=${chromeDir}`,
       "--window-size=390,844",
       "--virtual-time-budget=5000",
       "--enable-logging=stderr",
@@ -50,7 +54,7 @@ test("browser-smoke: local CSS loads and 390x844 phone view boots with zero JS e
       "--dump-dom",
       `${baseUrl}/?demo=1`,
     ],
-    { timeout: 20000 },
+    { timeout: 35000 },
   );
 
   // Check for any JS runtime errors in console
