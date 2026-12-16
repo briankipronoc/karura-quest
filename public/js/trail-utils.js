@@ -224,3 +224,37 @@ export function computeElevationGain(prevAlt, nextAlt) {
   if (diff <= -2 && diff >= -40) return { gain: 0, anchor: nextAlt };
   return { gain: 0, anchor: prevAlt };
 }
+
+/**
+ * Find junctions by name, number ("J14" or "14"), category, or what they offer
+ * ("bench", "shade", "step-free"). Best matches first. Empty query returns [].
+ * @param {Array<any>} markers
+ * @param {string} query
+ */
+export function searchMarkers(markers = [], query = "") {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return [];
+  const jm = q.match(/^j?\s*(\d{1,2})$/);
+  const terms = q.split(/\s+/).filter(Boolean);
+  const scored = [];
+  for (const m of markers) {
+    const title = String(m?.popup?.title || m?.name || "").toLowerCase();
+    const alt = String(m?.name || "").toLowerCase();
+    const summary = String(m?.popup?.summary || "").toLowerCase();
+    const cat = String(m?.category || "").replace(/_/g, " ");
+    const flags = [];
+    if (m?.accessibility?.hasSeating) flags.push("bench seat seating rest");
+    if (m?.accessibility?.wheelchairAccessible) flags.push("step-free accessible wheelchair stroller");
+    if ((m?.accessibility?.canopyShadePercent || 0) >= 85) flags.push("shade shaded");
+    const hay = `${title} ${alt} ${cat} ${flags.join(" ")}`;
+    let score = 0;
+    if (jm && Number(m?.junctionNumber) === Number(jm[1])) score += 100;
+    if (title.startsWith(q) || alt.startsWith(q)) score += 60;
+    if (terms.every((t) => hay.includes(t))) score += 30 + terms.length * 2;
+    else if (terms.every((t) => hay.includes(t) || summary.includes(t))) score += 10;
+    if (score > 0) scored.push({ m, score });
+  }
+  return scored
+    .sort((a, b) => b.score - a.score || (a.m.junctionNumber || 0) - (b.m.junctionNumber || 0))
+    .map((s) => s.m);
+}

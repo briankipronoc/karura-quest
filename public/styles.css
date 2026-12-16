@@ -770,10 +770,29 @@ input, select, textarea { accent-color: var(--kq-leaf); }
   transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
 }
 .nav-tab:active { transform: scale(0.95); }
+.nav-tab {
+  position: relative;
+  z-index: 1;
+}
 .nav-tab-active {
-  background: #2d9d5c;
+  background: transparent;
   color: #04110a;
   font-weight: 900;
+}
+.bottom-nav-track { position: relative; }
+.nav-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 9999px;
+  background: #2d9d5c;
+  z-index: 0;
+  pointer-events: none;
+}
+.nav-indicator[data-ready] {
+  transition: transform 0.42s cubic-bezier(0.34, 1.32, 0.64, 1), width 0.42s cubic-bezier(0.34, 1.32, 0.64, 1);
 }
 
 html.kq-sunlight .bottom-nav-pill {
@@ -785,8 +804,11 @@ html.kq-sunlight .nav-tab {
   color: #2f4b38 !important;
 }
 html.kq-sunlight .nav-tab-active {
-  background: #0f2416 !important;
+  background: transparent !important;
   color: #fffdf7 !important;
+}
+html.kq-sunlight .nav-indicator {
+  background: #0f2416;
 }
 
 /* Guide dialog steps */
@@ -915,4 +937,190 @@ html.kq-sunlight input.code-tile {
 html.kq-sunlight .route-chip-active {
   background: #0f2416 !important;
   color: #fffdf7 !important;
+}
+
+
+/* ============================================================================
+   v2.7 MOTION POLISH: hold-to-confirm, button progress, squash, skeletons,
+   origin-aware pop-ups, liquid heart, expanding search
+   ============================================================================ */
+
+/* Shared fill overlay: driven by --fill (0 to 1). Used by hold-to-confirm and progress buttons. */
+.kq-fill {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.kq-fill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(255, 255, 255, 0.3);
+  transform-origin: left center;
+  transform: scaleX(var(--fill, 0));
+  pointer-events: none;
+}
+.kq-fill-slow::before { transition: transform 2.6s cubic-bezier(0.1, 0.7, 0.2, 1); }
+.kq-fill-smooth::before { transition: transform 0.35s ease-out; }
+.kq-fill.is-failed::before { background: rgba(239, 68, 68, 0.35); }
+.kq-fill.is-done { filter: saturate(1.15); }
+.kq-hold {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.kq-hold.is-holding { transform: scale(0.97); }
+
+/* Toggle squash */
+@keyframes kq-squash {
+  0% { transform: scale(1, 1); }
+  30% { transform: scale(1.1, 0.88); }
+  60% { transform: scale(0.96, 1.06); }
+  100% { transform: scale(1, 1); }
+}
+.kq-squash { animation: kq-squash 0.36s cubic-bezier(0.34, 1.4, 0.64, 1); }
+
+/* Toggles show their on/off state clearly */
+.kq-btn-ghost[aria-pressed="true"] {
+  background: var(--kq-leaf);
+  color: #04110a;
+}
+html.kq-sunlight .kq-btn-ghost[aria-pressed="true"] {
+  background: #0f2416 !important;
+  color: #fffdf7 !important;
+}
+
+/* Skeleton loading cards */
+@keyframes kq-shimmer {
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
+.kq-skeleton { background: var(--kq-surface-card); }
+.kq-skel-block {
+  background: linear-gradient(100deg, rgba(233, 216, 166, 0.07) 30%, rgba(233, 216, 166, 0.16) 50%, rgba(233, 216, 166, 0.07) 70%);
+  background-size: 240% 100%;
+  animation: kq-shimmer 1.4s ease-in-out infinite;
+}
+html.kq-sunlight .kq-skeleton { background: #fffdf7; }
+html.kq-sunlight .kq-skel-block {
+  background: linear-gradient(100deg, rgba(15, 36, 22, 0.06) 30%, rgba(15, 36, 22, 0.13) 50%, rgba(15, 36, 22, 0.06) 70%);
+  background-size: 240% 100%;
+}
+
+/* Pop-ups grow out of the button that opened them */
+@keyframes kq-pop-origin {
+  0% { opacity: 0; transform: translateY(14px) scale(0.9); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+dialog.kq-native-dialog[open] > div {
+  transform-origin: var(--ox, 50%) var(--oy, 100%);
+  animation: kq-pop-origin 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Liquid heart next to the estimated heart rate */
+@keyframes kq-beat {
+  0%, 100% { transform: scale(1, 1); }
+  18% { transform: scale(1.28, 0.86); }
+  34% { transform: scale(0.92, 1.18); }
+  52% { transform: scale(1.08, 0.97); }
+}
+.liquid-heart {
+  display: inline-block;
+  font-style: normal;
+  color: #fca5a5;
+  transform-origin: 50% 60%;
+  animation: kq-beat var(--beat, 0.8s) ease-in-out infinite;
+  animation-play-state: paused;
+}
+.liquid-heart.is-live { animation-play-state: running; }
+
+/* Search: a round button that grows into a search bar over the trail chips */
+.map-search {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  height: 2rem;
+  width: 2rem;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: var(--kq-glass);
+  border: 1px solid var(--kq-line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--kq-shadow-float);
+  transition: width 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.map-search[data-open="true"] { width: 100%; }
+.map-search-btn,
+.map-search-close {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--kq-text);
+}
+.map-search-close { opacity: 0; pointer-events: none; transition: opacity 0.2s ease 0.1s; }
+.map-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--kq-text);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 16px; /* 16px stops iPhones zooming the page on focus */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease 0.1s;
+}
+.map-search-input::placeholder { color: var(--kq-text-muted); font-weight: 600; }
+.map-search[data-open="true"] .map-search-input,
+.map-search[data-open="true"] .map-search-close { opacity: 1; pointer-events: auto; }
+.map-search-results {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2.4rem;
+  z-index: 6;
+  max-height: 15rem;
+  overflow-y: auto;
+  padding: 0.35rem;
+  border-radius: 1.1rem;
+  background: var(--kq-surface-card);
+  border: 1px solid var(--kq-line);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+html.kq-sunlight .map-search-results { box-shadow: 0 14px 36px rgba(15, 36, 22, 0.2); }
+.map-search-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.55rem 0.6rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: transparent;
+  text-align: left;
+  color: var(--kq-text);
+}
+.map-search-row:active, .map-search-row:hover { background: rgba(233, 216, 166, 0.09); }
+.map-search-row b { display: block; font-family: var(--font-heading); font-size: 13.5px; font-weight: 800; }
+.map-search-row small { display: block; font-size: 11.5px; color: var(--kq-text-muted); }
+.map-search-empty { padding: 0.8rem; font-size: 12.5px; color: var(--kq-text-muted); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kq-squash, .kq-skel-block, .liquid-heart,
+  dialog.kq-native-dialog[open] > div { animation: none !important; }
+  .nav-indicator[data-ready], .map-search, .kq-fill-slow::before, .kq-fill-smooth::before { transition: none !important; }
 }

@@ -249,7 +249,18 @@
       </div>
 
       <!-- Trail filter: colour key and filter in one row -->
-      <div id="routeFilterBar" class="pointer-events-auto flex items-center gap-1.5 overflow-x-auto -mx-3 px-3 pb-0.5">
+      <div class="relative pointer-events-auto">
+      <div id="mapSearch" class="map-search" data-open="false">
+        <button id="mapSearchBtn" type="button" aria-label="Search the map" aria-expanded="false" class="map-search-btn">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+        </button>
+        <input id="mapSearchInput" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Try waterfall, bench or J14" aria-label="Search landmarks" class="map-search-input" tabindex="-1" />
+        <button id="mapSearchClose" type="button" aria-label="Close search" class="map-search-close" tabindex="-1">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div id="mapSearchResults" class="map-search-results" role="listbox" aria-label="Search results" hidden></div>
+      <div id="routeFilterBar" class="flex items-center gap-1.5 overflow-x-auto -mx-3 pl-[3.4rem] pr-3 pb-0.5">
         <button type="button" data-route="all" class="route-chip route-chip-active">All trails</button>
         <button type="button" data-route="route-5km-yellow" class="route-chip"><i style="background:#34d399"></i>5 km Waterfall</button>
         <button type="button" data-route="route-10km-blue" class="route-chip"><i style="background:#38bdf8"></i>10 km Run</button>
@@ -257,6 +268,7 @@
         <button type="button" data-route="route-cycling-red" class="route-chip"><i style="background:#f97316"></i>12 km Bike</button>
         <button type="button" data-route="panya" class="route-chip"><i class="route-chip-dashed"></i>Panya paths</button>
         <button type="button" data-route="benches" class="route-chip">Benches</button>
+      </div>
       </div>
 
       <!-- Sunset warning & live directions -->
@@ -332,7 +344,7 @@
           <div><b id="kmCountText">0.00</b><span>km</span></div>
           <div><b id="stepCountText">0</b><span>Steps</span></div>
           <div><b id="paceText">--</b><span>min/km</span></div>
-          <div><b id="hrBpmText" class="text-[#fca5a5]">--</b><span>bpm*</span></div>
+          <div><b id="hrBpmText" class="text-[#fca5a5]">--</b><span><i id="liquidHeart" class="liquid-heart" aria-hidden="true">♥</i> bpm*</span></div>
         </div>
         <div id="walkSubStats" hidden class="flex items-center justify-center gap-3 font-mono text-[10px] text-[#9ab8a4] -mt-1">
           <span id="kcalText">0 kcal</span>
@@ -398,7 +410,7 @@
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">share</span>
           <span>Invite</span>
         </button>
-        <button id="leavePartyBtn" type="button" hidden class="btn-gummy touch-target-44 h-12 px-3.5 rounded-2xl bg-[#2e1010] text-red-200 font-heading font-black text-xs">Leave</button>
+        <button id="leavePartyBtn" type="button" hidden aria-label="Leave party (press and hold)" class="btn-gummy touch-target-44 h-12 px-3.5 rounded-2xl bg-[#2e1010] text-red-200 font-heading font-black text-xs"><span data-btn-label>Hold to leave</span></button>
       </div>
     </div>
 
@@ -581,7 +593,7 @@
         <div class="grid grid-cols-2 gap-2">
           <button id="share-finisher-card-btn" type="button" class="btn-gummy btn-matte-sand touch-target-44 py-2.5 px-3 rounded-2xl font-heading font-black text-xs flex items-center justify-center gap-1.5">
             <span class="material-symbols-outlined text-[17px]" aria-hidden="true">download</span>
-            <span>Share Card (PNG)</span>
+            <span data-btn-label>Share Card (PNG)</span>
           </button>
           <button id="copyShareLinkBtn" type="button" class="btn-gummy btn-matte-tile touch-target-44 py-2.5 px-3 rounded-2xl font-heading font-black text-xs text-[#e9d8a6] flex items-center justify-center gap-1.5">
             <span class="material-symbols-outlined text-[17px]" aria-hidden="true">link</span>
@@ -591,7 +603,7 @@
         <div class="grid grid-cols-3 gap-2 pt-0.5">
           <button id="confirm-finish-btn" type="button" class="btn-gummy btn-matte-leaf touch-target-44 py-2.5 px-2 rounded-2xl font-heading font-black text-xs flex items-center justify-center gap-1">
             <span class="material-symbols-outlined text-[15px]" aria-hidden="true">task_alt</span>
-            <span>Save Walk</span>
+            <span data-btn-label>Hold to save</span>
           </button>
           <button id="exportGpxBtn" type="button" class="btn-gummy btn-matte-tile touch-target-44 py-2.5 px-2 rounded-2xl text-[#a7f3d0] font-heading font-black text-xs flex items-center justify-center gap-1">
             <span class="material-symbols-outlined text-[15px]" aria-hidden="true">route</span>
@@ -905,7 +917,7 @@
 
         <button id="publish-note-btn" type="button" class="btn-gummy btn-matte-amber touch-target-44 w-full font-heading text-sm font-black py-3 px-4 rounded-2xl flex items-center justify-center gap-2">
           <span class="material-symbols-outlined text-[19px]" aria-hidden="true">send</span>
-          <span>Post note</span>
+          <span data-btn-label>Post note</span>
         </button>
         <p id="journal-status-msg" class="font-heading text-xs font-bold text-center" hidden></p>
       </div>
@@ -1275,7 +1287,8 @@
 
   <!-- FLOATING PILL BOTTOM NAVIGATION BAR -->
   <nav id="bottom-nav" hidden aria-label="Primary" style="bottom: max(calc(env(safe-area-inset-bottom, 0px) + 0.5rem), 0.7rem);" class="bottom-nav-pill fixed left-1/2 -translate-x-1/2 z-40">
-    <div class="flex items-center justify-around gap-1 px-1.5 py-1">
+    <div class="bottom-nav-track flex items-center justify-around gap-1 px-1.5 py-1">
+      <span class="nav-indicator" aria-hidden="true"></span>
       <button type="button" data-nav="map" class="nav-tab nav-tab-active">
         <span class="material-symbols-outlined text-[20px]" aria-hidden="true">map</span>
         <span class="font-heading text-[11px]">Map</span>

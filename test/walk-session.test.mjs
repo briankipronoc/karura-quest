@@ -226,3 +226,17 @@ test("walk-history: builds valid GPX XML from walked tile points", () => {
   assert.match(gpx, /<name>5km Waterfall<\/name>/);
   assert.match(gpx, /<trkpt lat="-1\.\d+" lon="36\.\d+"/);
 });
+
+import { searchMarkers } from "../public/js/trail-utils.js";
+
+test("trail-utils: searchMarkers matches names, junction numbers, benches & shade", () => {
+  const sample = [
+    { junctionNumber: 1, name: "Gate A", category: "logistics_comfort", accessibility: { hasSeating: true, wheelchairAccessible: true, canopyShadePercent: 60 }, popup: { title: "Gate A · Limuru Road", summary: "Main gate" } },
+    { junctionNumber: 14, name: "The Waterfall", category: "natural_landmark", accessibility: { hasSeating: true, wheelchairAccessible: false, canopyShadePercent: 92 }, popup: { title: "Karura 50ft Waterfall", summary: "Cascade" } },
+  ];
+  assert.equal(searchMarkers(sample, "j14")[0].junctionNumber, 14);
+  assert.equal(searchMarkers(sample, "waterfall")[0].junctionNumber, 14);
+  assert.equal(searchMarkers(sample, "shade").length, 1);
+  assert.equal(searchMarkers(sample, "bench").length, 2);
+  assert.equal(searchMarkers(sample, "").length, 0);
+});

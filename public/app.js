@@ -18,6 +18,16 @@ import { METERS_PER_TILE, buildNetwork, snapToNetwork, routeBetween, createPath 
 import { createStepCounter, haversineMeters, metersToSteps } from "./js/steps.js";
 import { createWalkSession } from "./js/walk-session.js";
 import {
+  initHoldToConfirm,
+  runButtonProgress,
+  updateNavIndicator,
+  initSlidingNav,
+  initSquash,
+  initOriginAwareDialogs,
+  showSkeletons,
+  clearSkeletons,
+} from "./js/motion.js";
+import {
   extractWildlifeEmoji,
   recommendKaruraRoute,
   getLocalIcePhone,
@@ -27,6 +37,7 @@ import {
   formatPace,
   estimateBpm,
   ACTIVITY_META,
+  searchMarkers,
   detectActivityFromSpeed,
   estimateCalories,
   computeElevationGain,
@@ -1226,6 +1237,7 @@ function showMainView(viewName) {
     const hideNav = viewName === "splash";
     bottomNav.hidden = hideNav;
     bottomNav.classList.toggle("hidden", hideNav);
+    if (!hideNav) requestAnimationFrame(updateNavIndicator);
   }
 
   if (viewName === "map") {
@@ -1260,6 +1272,7 @@ function setActiveNavTab(activeKey) {
     if (isMatch) btn.setAttribute("aria-current", "page");
     else btn.removeAttribute("aria-current");
   });
+  requestAnimationFrame(updateNavIndicator);
 }
 
 export function openPartySheet() {
@@ -2069,6 +2082,7 @@ function initSocketAndPartyLobby(mapController) {
     tiles.forEach((t, idx) => {
       t.value = clean[idx] || "";
     });
+    const preview = document.getElementById("partyCodePreview");
     if (preview) preview.innerHTML = `Room Code: <b class="text-[#f59e0b]">${clean || "----"}</b>`;
   };
 
@@ -3834,7 +3848,17 @@ function initForestCanvas() {
 
   document.getElementById("finishTrailBtn")?.addEventListener("click", openFinishModal);
   document.getElementById("close-finish-modal-btn")?.addEventListener("click", closeFinishModal);
-  document.getElementById("share-finisher-card-btn")?.addEventListener("click", downloadOrShareFinisherCard);
+  document.getElementById("share-finisher-card-btn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    if (btn.classList.contains("is-busy")) return;
+    const prog = runButtonProgress(btn, { busy: "Making card…", done: "Card ready", failed: "Try again" });
+    try {
+      await downloadOrShareFinisherCard();
+      prog.success();
+    } catch {
+      prog.fail();
+    }
+  });
   document.getElementById("copyShareLinkBtn")?.addEventListener("click", async () => {
     const summary = `${AppState.user.name} just finished ${getActiveTrailName()} (${getWalkedKm()} km, ${getEffectiveSteps().toLocaleString()} steps) on Karura Quest! Try the free trail map: ${window.location.origin}`;
     try {
@@ -3924,6 +3948,15 @@ function initForestCanvas() {
   requestAnimationFrame(renderFrame);
 
   AppState.setMapRouteFilter = setActiveRouteFilter;
+  AppState.focusOnMarker = (m) => {
+    const c = markerCentre(m);
+    camera.followPlayer = false;
+    camera.fullMapMode = false;
+    camera.targetZoom = Math.min(camera.maxZoom, 1.7);
+    camera.targetCx = c.x * TILE;
+    camera.targetCy = c.y * TILE + 90 / camera.targetZoom; // keep it clear of the sheet below
+    updateFitMapBtnUI();
+  };
   return {
     getPlayerTile: () => ({ x: player.x, y: player.y }),
     startJunctionNavigation,
@@ -4119,7 +4152,7 @@ function initJournalAndOfflineSync(mapController) {
     dispatchesContainer.appendChild(empty);
   }
 
-  renderEmptyNotesState();
+  showSkeletons(dispatchesContainer, 3);
 
   // Wildlife sighting emoji pin selector (🐒, 🦌, 🦅, ⚠️)
   const pinTypeBtns = Array.from(document.querySelectorAll("#wildlifePinBar .pin-type-btn"));
@@ -4161,7 +4194,11 @@ function initJournalAndOfflineSync(mapController) {
         });
       }
     })
-    .catch(() => {});
+    .catch(() => {})
+    .finally(() => {
+      clearSkeletons(dispatchesContainer);
+      renderEmptyNotesState();
+    });
 
   function markCheckedInUI(queuedOffline = false) {
     if (!checkinBtn) return;
@@ -4241,6 +4278,7 @@ function initJournalAndOfflineSync(mapController) {
       junctionSelect?.options?.[junctionSelect.selectedIndex]?.text || "Karura Trail";
     const clientId = createClientId();
     publishBtn.disabled = true;
+    const prog = runButtonProgress(publishBtn, { busy: "Posting…", done: "Posted", failed: "Not posted" });
 
     const prependNoteToUI = (cleanText, timeLabel) => {
       document.getElementById("empty-notes-placeholder")?.remove();
@@ -4275,6 +4313,7 @@ function initJournalAndOfflineSync(mapController) {
       mapController?.markOverlayDirty();
       prependNoteToUI(rawText, "Tucked in pack");
       showToast("Tucked into your pack for later");
+      prog.success("Saved to pack");
       publishBtn.disabled = false;
       return;
     }
@@ -4294,6 +4333,7 @@ function initJournalAndOfflineSync(mapController) {
           statusMsg.textContent = body.reason || body.error || "Could not post note.";
         }
         showToast(body.reason || "Please keep notes clean.");
+        prog.fail("Not posted");
       } else {
         prependNoteToUI(body.note?.text || rawText, "Just now");
         if (body.note) {
@@ -4307,11 +4347,13 @@ function initJournalAndOfflineSync(mapController) {
           statusMsg.textContent = body.reason || "Shared with fellow walkers.";
         }
         showToast("Note pinned to map (+25 XP)");
+        prog.success("Posted");
       }
     } catch {
       await enqueueOfflineAction("feedback", payload).catch(() => {});
       prependNoteToUI(rawText, "Tucked in pack");
       showToast("Tucked into your pack for later");
+      prog.success("Saved to pack");
     } finally {
       publishBtn.disabled = false;
     }
@@ -4608,6 +4650,12 @@ function renderWalkDock() {
   set("stepCountText", Math.round(s.steps).toLocaleString());
   set("paceText", formatPace(s.paceSecPerKm()));
   set("hrBpmText", AppState.estimatedBpm ? String(AppState.estimatedBpm) : "--");
+  const heart = document.getElementById("liquidHeart");
+  if (heart) {
+    const bpm = AppState.estimatedBpm;
+    heart.classList.toggle("is-live", Boolean(bpm) && s.state === "active");
+    if (bpm) heart.style.setProperty("--beat", `${(60 / bpm).toFixed(2)}s`);
+  }
 
   const kmVal = s.meters / 1000;
   const kcal = estimateCalories({ steps: s.steps, km: kmVal, activityMode: AppState.activityMode });
@@ -5277,6 +5325,109 @@ function initGpsCalibrator() {
   });
 }
 
+function initMapSearch(mapController) {
+  const wrap = document.getElementById("mapSearch");
+  const btn = document.getElementById("mapSearchBtn");
+  const input = document.getElementById("mapSearchInput");
+  const closeBtn = document.getElementById("mapSearchClose");
+  const results = document.getElementById("mapSearchResults");
+  if (!wrap || !btn || !input || !closeBtn || !results) return;
+
+  const isOpen = () => wrap.dataset.open === "true";
+
+  const open = () => {
+    wrap.dataset.open = "true";
+    btn.setAttribute("aria-expanded", "true");
+    input.tabIndex = 0;
+    closeBtn.tabIndex = 0;
+    window.setTimeout(() => input.focus(), 140);
+    render();
+  };
+  const close = () => {
+    wrap.dataset.open = "false";
+    btn.setAttribute("aria-expanded", "false");
+    input.tabIndex = -1;
+    closeBtn.tabIndex = -1;
+    input.value = "";
+    input.blur();
+    results.hidden = true;
+    results.replaceChildren();
+  };
+
+  const emptyNote = (text) => {
+    const p = document.createElement("p");
+    p.className = "map-search-empty";
+    p.textContent = text;
+    return p;
+  };
+
+  function render() {
+    const q = input.value.trim();
+    results.replaceChildren();
+    results.hidden = false;
+    if (!q) {
+      results.append(emptyNote("Try waterfall, bench, shade, gate or a junction like J14."));
+      return;
+    }
+    const markers = (AppState.mapData || FALLBACK_MAP_DATA).markers || [];
+    const hits = searchMarkers(markers, q).slice(0, 6);
+    if (!hits.length) {
+      results.append(emptyNote(`Nothing found for “${q}”.`));
+      return;
+    }
+    const me = mapController.getPlayerTile();
+    hits.forEach((m) => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "map-search-row";
+      row.setAttribute("role", "option");
+      const icon = document.createElement("span");
+      icon.className = "text-xl shrink-0";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = ICONS[m.popup?.spriteIcon] || "📍";
+      const text = document.createElement("span");
+      text.className = "min-w-0";
+      const title = document.createElement("b");
+      title.className = "truncate";
+      title.textContent = m.popup?.title || m.name;
+      const sub = document.createElement("small");
+      const metres = Math.round(Math.hypot(m.position.x + 0.5 - me.x, m.position.y + 0.5 - me.y) * METERS_PER_TILE);
+      const away = metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres / 10) * 10} m`;
+      sub.textContent = `J${m.junctionNumber} · ${away} from you`;
+      text.append(title, sub);
+      row.append(icon, text);
+      row.addEventListener("click", () => {
+        close();
+        AppState.focusOnMarker?.(m);
+        openPoiSheet(m, mapController.getPlayerTile());
+      });
+      results.append(row);
+    });
+  }
+
+  btn.addEventListener("click", () => (isOpen() ? input.focus() : open()));
+  closeBtn.addEventListener("click", close);
+  input.addEventListener("input", render);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+    if (e.key === "Enter") results.querySelector(".map-search-row")?.click();
+  });
+}
+
+function initMotionPolish() {
+  initSquash();
+  initOriginAwareDialogs();
+  initSlidingNav();
+  initHoldToConfirm(document.getElementById("leavePartyBtn"), {
+    hint: "Press and hold to leave the party",
+    onHint: (m) => showToast(m, { tone: "amber" }),
+  });
+  initHoldToConfirm(document.getElementById("confirm-finish-btn"), {
+    hint: "Press and hold to save your walk",
+    onHint: (m) => showToast(m, { tone: "amber" }),
+  });
+}
+
 function initConditionChips() {
   const input = document.getElementById("note-input");
   if (!input) return;
@@ -5309,6 +5460,8 @@ function bootSpa() {
     }
   };
 
+  // Hold-to-confirm must attach first so its guard runs before the buttons' own click handlers.
+  safeRun(() => initMotionPolish());
   safeRun(() => initSplashAndSession());
   safeRun(() => initProfileSave());
   safeRun(() => initStepCounter());
@@ -5324,6 +5477,7 @@ function bootSpa() {
   safeRun(() => initWalkDock(mapController));
   safeRun(() => renderPresenceChip());
   safeRun(() => initGuide());
+  safeRun(() => initMapSearch(mapController));
   safeRun(() => initConditionChips());
   safeRun(() => initDisplayPreferences());
   safeRun(() => initGpsCalibrator());
