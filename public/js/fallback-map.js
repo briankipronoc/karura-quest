@@ -31,7 +31,7 @@ export const FALLBACK_MAP_DATA = {
       distanceKm: 15,
       colorHex: "#22c55e",
       waypoints: [
-        { x: 4, y: 18 }, { x: 4, y: 8 }, { x: 9, y: 4 }, { x: 27, y: 4 },
+        { x: 4, y: 18 }, { x: 4, y: 12 }, { x: 4, y: 8 }, { x: 5, y: 5 }, { x: 10, y: 4 }, { x: 27, y: 4 },
         { x: 27, y: 18 }, { x: 15, y: 18 }, { x: 4, y: 18 },
       ],
     },

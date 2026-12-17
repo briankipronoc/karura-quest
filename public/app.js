@@ -315,13 +315,34 @@ function renderPresenceChip() {
   if (text) text.textContent = label;
 }
 
+const SVG_ICONS = {
+  lock: `<svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+  lock_open: `<svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`,
+  check_circle: `<svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.8-4.8 1.4 1.4Z"/></svg>`,
+  radio_button_unchecked: `<svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>`,
+  play_arrow: `<svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>`,
+  pause: `<svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`,
+  volume_up: `<svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
+  volume_off: `<svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
+  zoom_out_map: `<svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+  center_focus_strong: `<svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>`,
+};
+function setSvgIcon(el, name) {
+  if (el && SVG_ICONS[name]) el.innerHTML = SVG_ICONS[name];
+}
+
 function renderLiveCountUI() {
   const { onlineNow = 1, inKaruraNow = 0 } = AppState.livePresence || {};
-  const label = inKaruraNow > 0 ? `🟢 ${onlineNow} online · ${inKaruraNow} in Karura` : `🟢 ${Math.max(1, onlineNow)} online`;
   const mapEl = document.getElementById("liveUsersText");
-  const splashEl = document.getElementById("splashLiveBadge");
-  if (mapEl) mapEl.textContent = label;
-  if (splashEl) splashEl.textContent = label;
+  if (!mapEl) return;
+  if (onlineNow <= 1) {
+    mapEl.hidden = true;
+    mapEl.textContent = "";
+    return;
+  }
+  const label = inKaruraNow > 0 ? `🟢 ${onlineNow} online · ${inKaruraNow} in Karura` : `🟢 ${onlineNow} online`;
+  mapEl.hidden = false;
+  mapEl.textContent = label;
 }
 
 function setActivityMode(mode, { manual = true, silent = false } = {}) {
@@ -344,6 +365,7 @@ function setActivityMode(mode, { manual = true, silent = false } = {}) {
     cyclist: "route-cycling-red",
   };
   AppState.setMapRouteFilter?.(routeByActivity[valid] || "all", false);
+  renderWalkDock();
   if (!silent) {
     const hint =
       valid === "cyclist"
@@ -651,20 +673,59 @@ export function calculateGatePassTotal(passState = AppState.gatePass) {
 //    Leaf (#2d9d5c), Amber (#f59e0b), Deep Forest (#0a140d / #132216)
 // ============================================================================
 let _wakeLock = null;
+let _hiddenAtMs = 0;
+
+function updateWakeLockNotice() {
+  const el = document.getElementById("wakeLockNotice");
+  if (!el) return;
+  const active = AppState.walkSession.state === "active";
+  if (!active) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  if (_wakeLock) {
+    el.textContent = "Screen kept awake · Keep app open in pocket for smooth GPS";
+  } else {
+    el.textContent = "Keep screen unlocked so iOS/Android doesn't pause GPS";
+  }
+}
+
 async function acquireWakeLock() {
   try {
     if ("wakeLock" in navigator && !_wakeLock && AppState.walkSession.state === "active") {
       _wakeLock = await navigator.wakeLock.request("screen");
-      _wakeLock.addEventListener?.("release", () => { _wakeLock = null; });
+      _wakeLock.addEventListener?.("release", () => {
+        _wakeLock = null;
+        updateWakeLockNotice();
+      });
     }
   } catch {}
+  updateWakeLockNotice();
 }
 function releaseWakeLock() {
   try { _wakeLock?.release?.(); } catch {}
   _wakeLock = null;
+  updateWakeLockNotice();
 }
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && AppState.walkSession.state === "active") acquireWakeLock();
+  if (document.hidden) {
+    if (AppState.walkSession.state === "active") _hiddenAtMs = Date.now();
+    return;
+  }
+  if (AppState.walkSession.state === "active") {
+    acquireWakeLock();
+    const awayMs = _hiddenAtMs ? Date.now() - _hiddenAtMs : 0;
+    _hiddenAtMs = 0;
+    if (awayMs > 10000 && navigator.geolocation?.getCurrentPosition) {
+      showToast("Refreshing GPS after screen lock…");
+      navigator.geolocation.getCurrentPosition(() => {}, () => {}, {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 8000,
+      });
+    }
+  }
 });
 
 function vibratePulse(pattern = [70, 40, 70]) {
@@ -981,8 +1042,9 @@ export function navigateTo(target) {
 
 function showMainView(viewName) {
   AppState.currentView = viewName;
+  document.body?.classList.toggle("kq-splash-open", viewName === "splash");
   const views = document.querySelectorAll(".spa-view");
-  const showMapBehind = viewName === "journal" || viewName === "badges";
+  const showMapBehind = viewName === "splash" || viewName === "journal" || viewName === "badges";
   views.forEach((sec) => {
     const dv = sec.getAttribute("data-view");
     const isVisible = dv === viewName || (showMapBehind && dv === "map");
@@ -995,6 +1057,9 @@ function showMainView(viewName) {
     }
   });
   window.scrollTo?.(0, 0);
+  if (viewName === "splash") {
+    window.dispatchEvent(new Event("resize"));
+  }
 
   const bottomNav = document.getElementById("bottom-nav");
   if (bottomNav) {
@@ -1006,6 +1071,7 @@ function showMainView(viewName) {
 
   if (viewName === "map") {
     window.dispatchEvent(new Event("resize"));
+    AppState.kickMapRender?.();
     AppState.ensureGps?.();
     if (AppState.openGuide && !AppState.guideSeen) {
       AppState.guideSeen = true;
@@ -1417,14 +1483,14 @@ function initSplashAndSession() {
         if (isSelected) {
           b.className = "mode-pill mode-pill-active btn-gummy rounded-2xl p-3.5 text-left flex flex-col justify-between";
           if (check) {
-            check.textContent = "check_circle";
-            check.className = "mode-check material-symbols-outlined text-[18px] text-[#2d9d5c] font-black";
+            setSvgIcon(check, "check_circle");
+            check.className = "mode-check w-5 h-5 flex items-center justify-center text-[#2d9d5c]";
           }
         } else {
           b.className = "mode-pill mode-pill-inactive btn-gummy rounded-2xl p-3.5 text-left flex flex-col justify-between";
           if (check) {
-            check.textContent = "radio_button_unchecked";
-            check.className = "mode-check material-symbols-outlined text-[18px] text-[#9ab8a4]";
+            setSvgIcon(check, "radio_button_unchecked");
+            check.className = "mode-check w-5 h-5 flex items-center justify-center text-[#9ab8a4]";
           }
         }
       });
@@ -2452,7 +2518,7 @@ function initForestCanvas() {
     const { marker, dist } = nearestMarker();
     if (!marker) return;
     syncUserBadgesAndProfileDOM(`${dist <= 1 ? "At" : "Near"} ${marker.name} (J${marker.junctionNumber})`);
-    if (isLive() && dist <= UNLOCK_TILES && !AppState.visitedPois.has(marker.id)) {
+    if (isLive() && AppState.currentView !== "splash" && dist <= UNLOCK_TILES && !AppState.visitedPois.has(marker.id)) {
       AppState.visitedPois.add(marker.id);
       incrementSpotCount(marker.id);
       unlockBadgeForPoi(marker.id);
@@ -2778,14 +2844,43 @@ function initForestCanvas() {
     }
     c.restore();
 
-    // Subtle perimeter road labels for instant spatial orientation
+    // Subtle perimeter roads & labels so Gate A, Sigiria Gate, and Gate C sit visibly on roads
     c.save();
+    c.strokeStyle = isLight ? "rgba(15, 36, 22, 0.14)" : "rgba(233, 216, 166, 0.12)";
+    c.lineWidth = 4;
+    c.setLineDash([8, 8]);
+    // Western road (Limuru Rd -> Sigiria / Peponi Rd)
+    c.beginPath();
+    c.moveTo(...tileCentre({ x: 3.1, y: 20.5 }));
+    c.lineTo(...tileCentre({ x: 3.1, y: 6.2 }));
+    c.stroke();
+    // Eastern road (Kiambu Rd past Gate C)
+    c.beginPath();
+    c.moveTo(...tileCentre({ x: 28.4, y: 5.5 }));
+    c.lineTo(...tileCentre({ x: 28.4, y: 17.5 }));
+    c.stroke();
+    c.setLineDash([]);
+
     c.font = "800 10px 'Space Mono', monospace";
-    c.fillStyle = isLight ? "rgba(15, 36, 22, 0.32)" : "rgba(233, 216, 166, 0.22)";
+    c.fillStyle = isLight ? "rgba(15, 36, 22, 0.42)" : "rgba(233, 216, 166, 0.32)";
     c.textAlign = "center";
     c.fillText("LIMURU RD", tileCentre({ x: 5, y: 20 })[0], tileCentre({ x: 5, y: 20 })[1] + 10);
-    c.fillText("KIAMBU RD", tileCentre({ x: 28, y: 12 })[0], tileCentre({ x: 28, y: 12 })[1] + 18);
-    c.fillText("SIGIRIA / PEPONI", tileCentre({ x: 4, y: 5 })[0], tileCentre({ x: 4, y: 5 })[1]);
+
+    // Rotated road labels parallel to the dashed western & eastern roads
+    c.save();
+    const [sx, sy] = tileCentre({ x: 2.35, y: 12.2 });
+    c.translate(sx, sy);
+    c.rotate(-Math.PI / 2);
+    c.fillText("SIGIRIA / PEPONI RD", 0, 0);
+    c.restore();
+
+    c.save();
+    const [kx, ky] = tileCentre({ x: 29.2, y: 11.5 });
+    c.translate(kx, ky);
+    c.rotate(Math.PI / 2);
+    c.fillText("KIAMBU RD", 0, 0);
+    c.restore();
+
     c.restore();
 
     // Crisp transit bed casing underneath trail vectors
@@ -3058,12 +3153,15 @@ function initForestCanvas() {
       camera.targetCy = fitCenterY();
     }
     clampCamera();
+    if (AppState.currentView !== "map") {
+      renderFrame(performance.now());
+    }
   }
 
   function updateFitMapBtnUI() {
     const icon = document.getElementById("fitMapIcon");
     const lbl = document.getElementById("fitMapLabel");
-    if (icon) icon.textContent = camera.fullMapMode ? "center_focus_strong" : "zoom_out_map";
+    if (icon) setSvgIcon(icon, camera.fullMapMode ? "center_focus_strong" : "zoom_out_map");
     if (lbl) lbl.textContent = camera.fullMapMode ? "Me" : "Full";
   }
 
@@ -3235,7 +3333,7 @@ function initForestCanvas() {
   }
 
   function renderFrame(now) {
-    if (AppState.currentView === "map") {
+    if (AppState.currentView === "map" || AppState.currentView === "splash") {
       const dt = Math.min(50, lastFrameAt ? now - lastFrameAt : 16);
       lastFrameAt = now;
       if (overlayDirty) bakeOverlay();
@@ -3379,12 +3477,15 @@ function initForestCanvas() {
       const pxPerMeter = (camera.zoom * TILE) / METERS_PER_TILE;
       const targetBarM = [1000, 500, 250, 100, 50].find((m) => m * pxPerMeter <= 96) || 50;
       const barPx = Math.round(targetBarM * pxPerMeter);
+      const scaleTxt = targetBarM >= 1000 ? "1 km" : `${targetBarM} m`;
       const barX = 14;
       const barY = Math.max(132, viewH - 228);
       ctx.save();
+      ctx.font = "700 10px 'Space Mono', monospace";
+      const txtW = Math.ceil(ctx.measureText(scaleTxt).width);
       ctx.fillStyle = "rgba(10, 20, 13, 0.72)";
       ctx.beginPath();
-      ctx.roundRect(barX - 6, barY - 18, barPx + 36, 26, 8);
+      ctx.roundRect(barX - 6, barY - 18, Math.max(68, barPx + txtW + 18), 26, 8);
       ctx.fill();
       ctx.strokeStyle = "#e9d8a6";
       ctx.lineWidth = 2;
@@ -3400,14 +3501,16 @@ function initForestCanvas() {
       ctx.font = "700 10px 'Space Mono', monospace";
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(targetBarM >= 1000 ? "1 km" : `${targetBarM} m`, barX + barPx + 6, barY - 3);
+      ctx.fillText(scaleTxt, barX + barPx + 6, barY - 3);
       ctx.fillStyle = "#a7f3d0";
       ctx.font = "800 9px 'Space Mono', monospace";
       ctx.fillText("N ↑", barX, barY - 10);
       ctx.restore();
     }
 
-    requestAnimationFrame(renderFrame);
+    if (AppState.currentView === "map") {
+      requestAnimationFrame(renderFrame);
+    }
   }
 
   function screenToWorld(clientX, clientY) {
@@ -3637,7 +3740,7 @@ function initForestCanvas() {
   const audioIcon = document.getElementById("audioIcon");
   audioBtn?.addEventListener("click", () => {
     AppState.soundEnabled = !AppState.soundEnabled;
-    if (audioIcon) audioIcon.textContent = AppState.soundEnabled ? "volume_up" : "volume_off";
+    if (audioIcon) setSvgIcon(audioIcon, AppState.soundEnabled ? "volume_up" : "volume_off");
     showToast(AppState.soundEnabled ? "Sound on" : "Sound muted");
   });
 
@@ -3742,6 +3845,7 @@ function initForestCanvas() {
   bakeOverlay();
   resizeCanvas();
   requestAnimationFrame(renderFrame);
+  AppState.kickMapRender = () => requestAnimationFrame(renderFrame);
 
   AppState.setMapRouteFilter = setActiveRouteFilter;
   AppState.focusOnMarker = (m) => {
@@ -4642,24 +4746,32 @@ function renderWalkDock() {
   const endBtn = document.getElementById("finishTrailBtn");
   if (endBtn) endBtn.hidden = !running;
 
+  const activityCopy = {
+    hiker: { start: "Start walk", next: "New walk", active: "Walking", saved: "Walk saved", noun: "walk" },
+    runner: { start: "Start run", next: "New run", active: "Running", saved: "Run saved", noun: "run" },
+    cyclist: { start: "Start bike ride", next: "New bike ride", active: "Riding", saved: "Ride saved", noun: "bike ride" },
+  }[AppState.activityMode] || { start: "Start walk", next: "New walk", active: "Walking", saved: "Walk saved", noun: "walk" };
+
   const labels = {
-    idle: ["play_arrow", "Start walk"],
+    idle: ["play_arrow", activityCopy.start],
     active: ["pause", "Pause"],
     paused: ["play_arrow", "Resume"],
-    ended: ["play_arrow", "New walk"],
+    ended: ["play_arrow", activityCopy.next],
   };
   const [icon, text] = labels[s.state] || labels.idle;
-  set("walkPrimaryIcon", icon);
+  setSvgIcon(document.getElementById("walkPrimaryIcon"), icon);
   set("walkPrimaryLabel", text);
+  set("finishTrailLabel", `Finish ${activityCopy.noun === "bike ride" ? "ride" : activityCopy.noun}`);
 
   let hint;
-  if (s.state === "active") hint = AppState.roomCode ? `Walking with room ${AppState.roomCode}` : "Walking";
+  if (s.state === "active") hint = AppState.roomCode ? `${activityCopy.active} with room ${AppState.roomCode}` : activityCopy.active;
   else if (s.state === "paused") hint = "Paused";
-  else if (s.state === "ended") hint = "Walk saved";
+  else if (s.state === "ended") hint = activityCopy.saved;
   else if (isLive()) hint = "You're in Karura";
   else if (AppState.presence === "checking") hint = "Finding you…";
   else hint = "Preview · starts once you're in Karura";
   set("walkDockHint", hint);
+  updateWakeLockNotice();
 }
 
 function updateStepHud(total, source) {
@@ -4673,14 +4785,20 @@ function initWalkDock(mapController) {
   const session = AppState.walkSession;
 
   document.getElementById("walkPrimaryBtn")?.addEventListener("click", () => {
+    const noun =
+      AppState.activityMode === "cyclist"
+        ? "Bike ride"
+        : AppState.activityMode === "runner"
+          ? "Run"
+          : "Walk";
     if (session.state === "active") {
       session.pause();
       releaseWakeLock();
-      showToast("Walk paused");
+      showToast(`${noun} paused`);
     } else if (session.state === "paused") {
       session.resume();
       acquireWakeLock();
-      showToast("Walk resumed");
+      showToast(`${noun} resumed`);
     } else {
       if (!isLive()) {
         AppState.ensureGps?.();
@@ -4754,7 +4872,7 @@ function initProfileSave() {
     btn.className = locked
       ? "btn-gummy touch-target-44 shrink-0 w-10 h-10 rounded-xl bg-[#2d9d5c] text-[#0a140d] flex items-center justify-center transition-colors"
       : "btn-gummy touch-target-44 shrink-0 w-10 h-10 rounded-xl bg-[#192d1e] text-[#e9d8a6] flex items-center justify-center transition-colors";
-    if (icon) icon.textContent = locked ? "lock" : "lock_open";
+    if (icon) setSvgIcon(icon, locked ? "lock" : "lock_open");
     if (reroll) {
       reroll.disabled = locked;
       reroll.classList.toggle("opacity-45", locked);
@@ -4791,7 +4909,7 @@ function notifyPoiUnlocked(poi) {
   const label = document.getElementById("captureMomentLabel");
   const shortName = String(poi.popup?.title || poi.name || "").split("·")[0].trim();
   if (fab) {
-    if (label) label.textContent = `Capture the Moment · ${shortName}`.slice(0, 44);
+    if (label) label.textContent = poi.junctionNumber ? `Photo · J${poi.junctionNumber}` : shortName ? `Photo · ${shortName}`.slice(0, 14) : "Photo";
     fab.hidden = false;
     clearTimeout(captureFabTimer);
     captureFabTimer = setTimeout(() => { fab.hidden = true; }, 20000);

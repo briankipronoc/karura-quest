@@ -8,7 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />
   <meta name="description" content="Free offline trail map for Karura Forest, Nairobi. Track walks, runs and rides, collect passport stamps, and walk with friends." />
   <meta property="og:title" content="Karura Quest · Karura Forest Trail Companion" />
   <meta property="og:description" content="Free offline trail map for Karura Forest. Track your walk, collect stamps, walk with friends." />
@@ -78,7 +79,7 @@
   <!-- =========================================================================
        SCREEN 1: WELCOME & NAME SETUP VIEW (#view-splash)
        ========================================================================= -->
-  <section id="view-splash" data-view="splash" class="spa-view relative w-full min-h-[100dvh] flex flex-col items-center justify-center p-5 bg-[#0a140d]">
+  <section id="view-splash" data-view="splash" class="spa-view fixed inset-0 z-40 w-full min-h-[100dvh] overflow-y-auto flex flex-col items-center justify-center p-5 bg-[#0a140d]/72 backdrop-blur-md">
     <div class="relative w-full max-w-[400px] flex flex-col justify-between items-center py-3 px-1 gap-4">
 
       <!-- Clean Hero Title -->
@@ -129,7 +130,9 @@
               aria-label="Lock and save explorer profile"
               class="btn-gummy touch-target-44 shrink-0 w-10 h-10 rounded-xl bg-[#192d1e] text-[#e9d8a6] flex items-center justify-center transition-colors"
             >
-              <span id="saveProfileIcon" class="material-symbols-outlined text-[19px]" aria-hidden="true">lock_open</span>
+              <span id="saveProfileIcon" class="w-5 h-5 flex items-center justify-center" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+              </span>
             </button>
           </div>
           <span id="splash-player-name" class="visually-hidden">Explorer</span>
@@ -140,7 +143,6 @@
         <div class="space-y-2 text-left">
           <div class="flex items-center justify-between px-1">
             <p class="font-heading font-extrabold text-xs text-[#e9d8a6]">What are you doing today?</p>
-            <span id="splashLiveBadge" class="font-mono text-[10px] text-[#a7f3d0]">🟢 Live</span>
           </div>
           <div id="activitySelector" class="grid grid-cols-3 gap-2">
             <button type="button" data-activity="hiker" aria-pressed="true" class="activity-pill mode-pill-active rounded-2xl py-2.5 px-2 text-center font-heading font-black text-xs">🥾 Walk</button>
@@ -162,7 +164,9 @@
             >
               <div class="flex items-center justify-between w-full">
                 <span class="text-lg" aria-hidden="true">🧭</span>
-                <span class="mode-check material-symbols-outlined text-[18px] text-[#2d9d5c] font-black" aria-hidden="true">check_circle</span>
+                <span class="mode-check w-5 h-5 flex items-center justify-center text-[#2d9d5c]" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.8-4.8 1.4 1.4Z"/></svg>
+                </span>
               </div>
               <div class="mt-2">
                 <div class="font-heading font-black text-[14px] text-[#ecfdf5] leading-tight">Solo Walk</div>
@@ -178,7 +182,9 @@
             >
               <div class="flex items-center justify-between w-full">
                 <span class="text-lg" aria-hidden="true">👥</span>
-                <span class="mode-check material-symbols-outlined text-[18px] text-[#9ab8a4]" aria-hidden="true">radio_button_unchecked</span>
+                <span class="mode-check w-5 h-5 flex items-center justify-center text-[#9ab8a4]" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
+                </span>
               </div>
               <div class="mt-2">
                 <div class="font-heading font-black text-[14px] text-[#ecfdf5] leading-tight">Trail Party</div>
@@ -196,7 +202,7 @@
           type="button"
           class="btn-gummy btn-matte-leaf touch-target-44 w-full py-4 px-6 rounded-2xl font-heading font-black text-[17px] flex items-center justify-center gap-2 cursor-pointer"
         >
-          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">map</span>
+          <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
           <span id="enterForestBtnLabel">Open Trail Map</span>
         </button>
         <div class="flex flex-col items-center gap-1.5 text-[11px] text-[#9ab8a4] text-center leading-snug px-2 pt-1">
@@ -230,18 +236,20 @@
         <span id="stepSourceBadge" class="visually-hidden">idle</span>
 
         <div class="pointer-events-auto flex items-center gap-1.5 shrink-0">
-          <button id="sosHudBtn" type="button" aria-label="Emergency contact and nearest exit" class="kq-icon-btn kq-icon-btn-sos">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">sos</span>
+          <button id="sosHudBtn" type="button" aria-label="Emergency contact and nearest exit" class="kq-icon-btn kq-icon-btn-sos font-mono font-black text-[11px] tracking-tight">
+            <span>SOS</span>
           </button>
           <div class="kq-tool-group">
             <button id="openGatePassBtn" type="button" aria-label="Gate fees and bike hire" class="kq-icon-btn">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">confirmation_number</span>
+              <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
             </button>
             <button id="openGuideBtn" type="button" aria-label="How to use Karura Quest" class="kq-icon-btn">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">help</span>
+              <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             </button>
             <button id="audioToggleBtn" type="button" aria-label="Toggle sound" class="kq-icon-btn">
-              <span id="audioIcon" class="material-symbols-outlined text-[18px]" aria-hidden="true">volume_up</span>
+              <span id="audioIcon" class="w-[18px] h-[18px] flex items-center justify-center" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              </span>
             </button>
           </div>
         </div>
@@ -251,11 +259,11 @@
       <div class="relative pointer-events-auto">
       <div id="mapSearch" class="map-search" data-open="false">
         <button id="mapSearchBtn" type="button" aria-label="Search the map" aria-expanded="false" class="map-search-btn">
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+          <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         </button>
         <input id="mapSearchInput" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Try waterfall, bench or J14" aria-label="Search landmarks" class="map-search-input" tabindex="-1" />
         <button id="mapSearchClose" type="button" aria-label="Close search" class="map-search-close" tabindex="-1">
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
       <div id="mapSearchResults" class="map-search-results" role="listbox" aria-label="Search results" hidden></div>
@@ -299,17 +307,19 @@
     <!-- Map controls: my location + zoom -->
     <div class="absolute right-3 z-30 flex flex-col gap-2 pointer-events-auto" style="bottom: calc(13.5rem + env(safe-area-inset-bottom, 0px));">
       <button id="recenterBtn" type="button" aria-label="Show my location" class="kq-map-btn">
-        <span class="material-symbols-outlined text-[20px] text-[#60a5fa]" aria-hidden="true">my_location</span>
+        <svg viewBox="0 0 24 24" class="w-[19px] h-[19px] text-[#60a5fa]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
       </button>
       <div class="kq-map-btn-stack">
         <button id="zoomInBtn" type="button" aria-label="Zoom in" class="kq-map-btn">
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+          <svg viewBox="0 0 24 24" class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
         <button id="zoomOutBtn" type="button" aria-label="Zoom out" class="kq-map-btn">
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">remove</span>
+          <svg viewBox="0 0 24 24" class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
         <button id="fitMapBtn" type="button" aria-label="Show the whole forest" class="kq-map-btn">
-          <span id="fitMapIcon" class="material-symbols-outlined text-[18px]" aria-hidden="true">zoom_out_map</span>
+          <span id="fitMapIcon" class="w-[18px] h-[18px] flex items-center justify-center" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </span>
           <span id="fitMapLabel" class="visually-hidden">Full</span>
         </button>
       </div>
@@ -318,21 +328,21 @@
     <!-- WALK CARD: compact, breathable walk controls and stats -->
     <div class="absolute left-0 right-0 z-30 px-3 pointer-events-none" style="bottom: calc(4.7rem + env(safe-area-inset-bottom, 0px));">
       <div class="walk-card pointer-events-auto max-w-md mx-auto">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <p id="walkDockHint" class="text-[11px] font-bold text-[#9ab8a4] truncate">Finding you…</p>
-            <span id="liveUsersText" class="shrink-0 font-mono text-[10px] font-bold text-[#a7f3d0] bg-[#0a140d]/80 px-2 py-0.5 rounded-full">🟢 1 online</span>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button id="activityModeCycleBtn" type="button" class="kq-btn kq-btn-ghost kq-btn-sm" title="Switch between Walking, Running, or Cycling">
-              <span id="activityModeLabel">🥾 Walk</span>
-            </button>
+        <div class="flex items-center justify-between gap-2 min-w-0">
+          <p id="walkDockHint" class="text-[11px] font-bold text-[#9ab8a4] truncate min-w-0">Finding you…</p>
+          <span id="liveUsersText" hidden class="shrink-0 font-mono text-[10px] font-bold text-[#a7f3d0] bg-[#0a140d]/80 px-2 py-0.5 rounded-full whitespace-nowrap"></span>
+        </div>
+        <div class="flex items-center justify-between gap-1.5">
+          <button id="activityModeCycleBtn" type="button" class="kq-btn kq-btn-ghost kq-btn-sm shrink-0" title="Switch between Walking, Running, or Cycling">
+            <span id="activityModeLabel">🥾 Walk</span>
+          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
             <button id="captureMomentFab" type="button" hidden class="kq-btn kq-btn-ghost kq-btn-sm">
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">photo_camera</span>
+              <span aria-hidden="true">📷</span>
               <span id="captureMomentLabel">Photo</span>
             </button>
             <button id="routeRecommenderFab" type="button" class="kq-btn kq-btn-ghost kq-btn-sm" aria-label="Help me pick a trail">
-              <span class="material-symbols-outlined text-[16px] text-[#f59e0b]" aria-hidden="true">lightbulb</span>
+              <span aria-hidden="true">💡</span>
               <span>Pick</span>
             </button>
           </div>
@@ -353,14 +363,17 @@
 
         <div class="flex items-center gap-2">
           <button id="walkPrimaryBtn" type="button" class="kq-btn kq-btn-leaf flex-1 h-10">
-            <span id="walkPrimaryIcon" class="material-symbols-outlined text-[19px]" aria-hidden="true">play_arrow</span>
+            <span id="walkPrimaryIcon" class="w-[18px] h-[18px] flex items-center justify-center" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+            </span>
             <span id="walkPrimaryLabel">Start walk</span>
           </button>
           <button id="finishTrailBtn" type="button" hidden class="kq-btn kq-btn-amber h-10 px-4">
-            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">flag</span>
-            <span>Finish</span>
+            <svg viewBox="0 0 24 24" class="w-[16px] h-[16px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+            <span id="finishTrailLabel">Finish</span>
           </button>
         </div>
+        <p id="wakeLockNotice" hidden class="text-[10px] font-semibold text-[#9ab8a4] text-center leading-tight"></p>
       </div>
     </div>
   </section>
@@ -1322,22 +1335,22 @@
     <div class="bottom-nav-track flex items-center justify-around gap-1 px-1.5 py-1">
       <span class="nav-indicator" aria-hidden="true"></span>
       <button type="button" data-nav="map" class="nav-tab nav-tab-active">
-        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">map</span>
+        <svg viewBox="0 0 24 24" class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
         <span class="font-heading text-[11px]">Map</span>
       </button>
       <button type="button" data-nav="party" class="nav-tab relative">
-        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">groups</span>
+        <svg viewBox="0 0 24 24" class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         <span id="nav-party-badge" hidden class="absolute top-0.5 right-2 px-1 rounded-full bg-[#2d9d5c] text-[#04110a] font-mono text-[9px] font-bold leading-tight">2</span>
         <span class="font-heading text-[11px]">Party</span>
       </button>
       <button type="button" data-nav="journal" class="nav-tab relative">
-        <span id="nav-journal-icon" class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_book</span>
+        <svg id="nav-journal-icon" viewBox="0 0 24 24" class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
         <span id="nav-journal-dot" hidden class="journal-dot absolute top-1 right-2.5" aria-label="New check-in ready to log"></span>
-        <span id="nav-journal-sync-spinner" hidden class="material-symbols-outlined text-[13px] text-[#f59e0b] animate-spin absolute top-1 right-2" aria-hidden="true">sync</span>
+        <span id="nav-journal-sync-spinner" hidden class="w-3 h-3 rounded-full border-2 border-[#f59e0b] border-t-transparent animate-spin absolute top-1 right-2" aria-hidden="true"></span>
         <span class="font-heading text-[11px]">Log</span>
       </button>
       <button type="button" data-nav="badges" class="nav-tab">
-        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">verified</span>
+        <svg viewBox="0 0 24 24" class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
         <span class="font-heading text-[11px]">Passport</span>
       </button>
     </div>

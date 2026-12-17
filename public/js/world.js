@@ -29,10 +29,12 @@ export function buildGrid(data) {
   for (const [x, y] of RIVER) g[idx(x, y)] = T.WATER;
   for (let y = 13; y <= 15; y++) for (let x = 6; x <= 7; x++) g[idx(x, y)] = T.WATER;
 
-  const carve = (x0, y0, x1, y1, tile) => {
-    let x = x0, y = y0;
+  const carve = (rx0, ry0, rx1, ry1, tile) => {
+    let x = Math.round(rx0), y = Math.round(ry0);
+    const x1 = Math.round(rx1), y1 = Math.round(ry1);
+    let guard = W + H + 10;
     g[idx(x, y)] = tile;
-    while (x !== x1 || y !== y1) {
+    while ((x !== x1 || y !== y1) && guard-- > 0) {
       if (x < x1) x++; else if (x > x1) x--; else if (y < y1) y++; else y--;
       g[idx(x, y)] = g[idx(x, y)] === T.WATER ? T.BRIDGE : tile;
     }
@@ -47,7 +49,8 @@ export function buildGrid(data) {
   carve(8, 18, 8, 14, T.PAVED);
 
   for (const m of data.markers) {
-    const { x, y } = m.position;
+    const x = Math.round(m.position.x);
+    const y = Math.round(m.position.y);
     g[idx(x, y)] = m.category === "elderly_accessible" ? T.PAVED : T.TRAIL;
     for (const [dx, dy] of NEIGHBOURS) {
       if (inBounds(x + dx, y + dy) && g[idx(x + dx, y + dy)] === T.TREE) g[idx(x + dx, y + dy)] = T.GRASS;

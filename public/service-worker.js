@@ -9,7 +9,7 @@
  *      (`karura-offline-sync`) or when notified via `postMessage({ type: "FLUSH_OFFLINE_QUEUE" })`.
  */
 
-const CACHE_VERSION = "karura-quest-v33";
+const CACHE_VERSION = "karura-quest-v36";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const API_CACHE = `${CACHE_VERSION}-api`;
 
@@ -34,6 +34,10 @@ const PRECACHE_ASSETS = [
   "/styles.css",
   "/manifest.json",
   "/icon.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/apple-touch-icon-180.png",
+  "/icons/icon-maskable-512.png",
   "/karura-markers.json",
   "/js/main.js",
   "/js/config.js",

@@ -983,9 +983,16 @@ html.kq-sunlight {
   --kq-shadow-sheet: 0 18px 48px rgba(15, 36, 22, 0.22);
 }
 html.kq-sunlight body,
-html.kq-sunlight .spa-view:not(.kq-map-overlay-view) {
+html.kq-sunlight .spa-view:not(.kq-map-overlay-view):not(#view-splash) {
   background-color: var(--kq-surface) !important;
   color: var(--kq-text) !important;
+}
+html.kq-sunlight #view-splash {
+  background-color: rgba(244, 239, 226, 0.76) !important;
+  color: var(--kq-text) !important;
+}
+body.kq-splash-open #view-map > *:not(#forestGladeCanvas) {
+  display: none !important;
 }
 html.kq-sunlight #bottom-nav {
   background-color: rgba(255, 253, 247, 0.96) !important;
