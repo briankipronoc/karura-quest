@@ -7,24 +7,24 @@
 ## ✨ What it does
 
 - **Knows when you're really there.** At home the app is in **Preview**: plan routes, check fees, read notes. Once your GPS puts you inside Karura the top chip turns green (**In Karura**) and your dot follows you on the trail.
-- **Honest stamps.** Your Explorer's Passport starts at **0 / 8**. A stamp unlocks only when you walk up to that landmark (with the collected date saved on every stamp). You can't earn them by tapping the map from your sofa.
-- **Walk tracking.** Tap **Start walk** and the bottom card shows **time, distance (km), steps, pace (min/km)**, **estimated heart rate**, **calories (kcal)**, and **elevation climb (↑ m)**. Pause and resume any time; tap **Finish** for your summary card. Stats only count while a walk is running, and screen wake-lock keeps tracking alive while you walk.
+- **Honest stamps (0 / 9).** Your Explorer's Passport has **9 postage-style stamps** (including **Group Walk**, which unlocks only when a real friend joins your room, and **Karura Regular** for 3 walks in a week). Every stamp saves its collected date, and once all 9 are collected the grid tucks into the **Wangari Maathai Seal** (tap to expand anytime). You can't earn them by tapping the map from your sofa.
+- **Activity tracking (Walk, Run, or Bike Ride).** Labels adapt dynamically (**Start walk**, **Start run**, **Start bike ride**) and track **time, distance (km), steps, pace (min/km)**, **estimated heart rate**, **calories (kcal)**, and **elevation climb (↑ m)**. Pause and resume any time; screen Wake Lock + auto GPS refresh keep tracking alive even when your screen locks in your pocket.
 - **Turn-by-turn prompts & haptics.** When navigating to a junction, see the next landmark ahead and feel a gentle buzz when you arrive or unlock a stamp.
-- **Walk, Run, or Ride mode.** Pick what you're doing today on the welcome screen or tap the activity pill on the map—plus GPS speed automatically detects if you're running or cycling.
-- **Live active explorers counter.** See the real number of people currently using the app (and how many are physically inside Karura right now).
-- **Auto-login on your phone.** Lock your explorer name with the padlock once, and next time you open the app on the same device it welcomes you straight into the map.
-- **Walk history, trail counts & milestones.** Finished walks are saved on your phone in **Passport → Your recent walks** with weekly km, how many times you've done each trail, and celebratory milestone messages (like hitting 5, 10, or 20 walks!).
-- **Automatic Light / Dark Theme:** Automatically matches your phone's system light or dark theme, and you can switch anytime in **Passport** along with **Big text** and **Voice cues**.
-- **Rich Trail Map:** Shows the Karura & Ruaka rivers, Junction 12 contour rings, perimeter road labels, live hazard highlights, a live compass heading cone, long-press custom pins (`📌`), and tap-any-trail highlighting.
-- **GPX Route Export:** Download your finished walk as a `.gpx` file from **Finish → GPX** to upload to Strava or Garmin.
-- **Your path drawn as you go.** A blue line shows the route you've actually walked this trip.
-- **Trail map.** The 5 km Waterfall, 10 km Run, 15 km Loop and 12 km Bike trails, plus 5 hidden *Panya* shortcuts and the **Secret 2nd Waterfall (J15)**. One row of colour-coded chips filters them.
-- **Pick a trail.** Answer 3 quick questions (who, vibe, time) and the best route is highlighted.
-- **Walk together.** Share a 4-letter code in **Party**. Everyone sees each other on the map, plus each person's distance, steps, whether they're walking right now, a **Find everyone** zoom button, and a distance alert if someone falls >400 m behind.
-- **Notes for the next walker.** Tag wildlife (🐒 🦌 🦅) or hazards (⚠️), tap quick conditions (Muddy, Clear, Fallen tree…), and post. In the forest the note is pinned to the junction you're standing at. Offline notes wait in your pack and send when signal returns.
-- **Safety.** Save an emergency (ICE) number that never leaves your phone. The red button gives you Call ICE and a route to the nearest exit gate. A sunset banner warns you before the 6:00 PM closing.
+- **Live active explorers counter.** When other explorers are online, see how many are active (and how many are physically inside Karura right now). Stays hidden when you're solo.
+- **Auto-login on your phone.** Lock your explorer name with the padlock once, and next time you open the app on the same device it welcomes you straight into the map (with the live forest map frosted behind setup).
+- **Walk history, trail counts & milestones.** Finished walks save locally with weekly km, per-trail counts, and celebratory milestones right inside **Log → Your recent walks**.
+- **Automatic Light / Dark Theme:** Automatically follows your phone's system theme, and you can switch manually in **Passport** along with **Big text** and **Voice cues**.
+- **Rich Trail Map:** Shows the Karura & Ruaka rivers, Junction 12 contour rings, perimeter road lines (`LIMURU RD`, `SIGIRIA / PEPONI RD`, `KIAMBU RD`), all 4 gates (`J1`, `J24`, `J32` on the western trail/road), live hazard highlights, compass cone, custom pins (`📌`), and tap-any-trail highlighting.
+- **GPX Route Export & Souvenir Share Card:** Download your finished trail as `.gpx` for Strava/Garmin or share a 2× resolution Karura Explorer PNG stamp card.
+- **Your path drawn as you go.** A glowing trail shows the route you've actually walked this trip.
+- **Trail map.** The 5 km Waterfall, 10 km Run, 15 km Loop and 12 km Bike trails, plus 5 hidden *Panya* shortcuts and the **Secret 2nd Waterfall (J15)**.
+- **Pick a trail (💡).** Answer 3 quick questions (who, vibe, time) and the best route is highlighted.
+- **Walk together.** Share a unique 4-letter code in **Party**. Everyone sees each other on the map with distance, steps, one-tap pings (**Regroup**, **Waterfall**, **Gate A**), and a **Find everyone** button.
+- **Trail Whispers (6h live).** Tag wildlife (🐒 🦌 🦅) or hazards (⚠️), tap quick chips (Muddy, Clear, Fallen tree…), react with **❤️ 👍 😮 😂**, and toggle **My notes** to review whispers you posted. Notes expire automatically after 6 hours; offline notes wait in your pack and sync when signal returns.
+- **Safety.** Save an emergency (ICE) number in **Passport** or the red **SOS** button—it never leaves your phone. The red button gives you Call ICE, Call Rangers, and nearest exit routing, plus an 18:00 EAT sunset alert.
 - **Gate fees and bike hire.** Work out your KFS entry total before you get to the gate.
-- **First-visit guide.** A short 4-step guide shows once; reopen it any time from the **?** button.
+- **Ranger Desk (`/ranger`).** PIN-protected hazard moderation (`1999` by default or `RANGER_PIN`) plus an **On-site GPS Calibration** pin recorder for mapping real-world junctions in Karura.
+- **Installable Offline PWA.** Custom home-screen icons (192px, 512px, 180px iOS, maskable) and store-ready mobile/desktop screenshots, plus offline inline SVG icons so every button renders cleanly without signal.
 
 ---
 
@@ -33,8 +33,8 @@
 ### Before you go
 1. Open the link on your phone (Safari on iPhone, Chrome on Android).
 2. Keep or reroll your explorer name and tap the padlock to save it.
-3. *(Optional)* Add an emergency (ICE) number. It stays on your phone.
-4. Pick **Solo walk** or **Trail party**, then **Open trail map**.
+3. Pick **Walk**, **Run**, or **Ride**, choose **Solo Walk** or **Trail Party**, then tap **Open Trail Map**.
+4. *(Optional)* Save an emergency (ICE) contact in **Passport → Change Explorer Name or ICE Contact** or via the red **SOS** button—it stays strictly on your phone.
 5. Allow **Location** when asked, then **Add to Home Screen** so it works offline.
 
 ### At Karura
@@ -87,10 +87,10 @@ Add `?demo=1` to the link (e.g. `https://your-app.onrender.com/?demo=1`). Demo m
 ### On your computer
 - Needs **Node.js 22.5+** (uses the built-in `node:sqlite`).
 - `npm install`, then `npm start` and open http://localhost:3000
-- Tests:
-  `node --test test/v13-features.test.mjs test/walk-session.test.mjs test/sqlite-api.test.js test/geo.test.mjs test/rooms.test.js test/offline-queue.test.mjs`
+- Run full test suite (`node --test` + moderation check):
+  `npm test`
 
-### Render
+### Render & Optional Firebase Firestore Persistence
 The repo includes `render.yaml`. Connect the GitHub repo on [Render](https://render.com) as a Blueprint or Web Service. Every push to `main` redeploys automatically. Health check: `/healthz`.
 
-> On Render's free plan, trail notes are stored on the server's temporary disk and reset when it restarts. Attach a persistent disk and set `SQLITE_PATH` to keep them.
+> On Render's free plan, SQLite resets when an instance restarts. To keep daily check-ins, 6h Trail Whispers, reactions, and Ranger hazard resolutions across restarts **for free**, add a `FIREBASE_SERVICE_ACCOUNT` environment variable (your Firebase service-account JSON). Karura Quest will automatically switch `/healthz` to `sqlite+firestore` and hydrate/sync without extra setup, or you can attach a Render Persistent Disk and set `SQLITE_PATH`.

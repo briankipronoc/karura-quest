@@ -13,6 +13,7 @@ const path = require("path");
 const { Readable } = require("stream");
 const { DatabaseSync } = require("node:sqlite");
 const { moderateFeedback } = require("./moderation-filter.js");
+const { createFirestoreSync } = require("./lib/firestore-sync.js");
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, "public");
@@ -33,7 +34,7 @@ const HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "Content-Security-Policy":
-    "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' ws: wss:; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' ws: wss:; base-uri 'none'; frame-ancestors 'none'",
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -67,6 +68,7 @@ function createKaruraServer({
   dbPath = DEFAULT_DB_PATH,
   rangerPin = DEFAULT_RANGER_PIN,
   rateLimitPerMin = 15,
+  firestore = createFirestoreSync(),
 } = {}) {
   if (dbPath && dbPath !== ":memory:") {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -253,12 +255,20 @@ function createKaruraServer({
   cleanupTimer.unref();
 
   let realtime = null;
+  const firestoreHydration = firestore?.enabled
+    ? firestore.hydrateSqlite(db)
+    : Promise.resolve({ checkins: 0, notes: 0 });
 
   const httpServer = http.createServer(async (req, res) => {
+    await firestoreHydration;
     const url = new URL(req.url, "http://localhost");
     try {
       if (req.method === "GET" && url.pathname === "/healthz") {
-        return send(res, 200, { status: "ok", date: today(), storage: "sqlite" });
+        return send(res, 200, {
+          status: "ok",
+          date: today(),
+          storage: firestore?.enabled ? "sqlite+firestore" : "sqlite",
+        });
       }
 
       if (req.method === "GET" && url.pathname === "/api/stats") {
@@ -283,6 +293,7 @@ function createKaruraServer({
         const row = stmtIncrementCheckin.get(today());
         const out = { count: row ? Number(row.count) : getTodayCount() };
         recordIdempotentResponse(cid, out);
+        firestore?.syncCheckin(today(), out.count);
         return send(res, 200, out);
       }
 
@@ -345,6 +356,7 @@ function createKaruraServer({
           note,
         };
         recordIdempotentResponse(cid, out);
+        firestore?.syncNote(note);
 
         try { realtime?.io?.emit("trail:note", note); } catch {}
         return send(res, 201, out);
@@ -360,6 +372,7 @@ function createKaruraServer({
         }
         stmtUpsertReaction.get(noteId, emoji);
         const reactions = getReactionsMap(noteId);
+        firestore?.syncReactions(noteId, reactions);
         try { realtime?.io?.emit("trail:note_reacted", { noteId, reactions }); } catch {}
         return send(res, 200, { ok: true, noteId, reactions });
       }
@@ -382,6 +395,7 @@ function createKaruraServer({
         }
 
         const note = formatNoteRow(updatedRow);
+        firestore?.syncResolve(note);
         try {
           realtime?.io?.emit("trail:note_resolved", {
             id: note.id,

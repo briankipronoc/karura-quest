@@ -164,17 +164,40 @@ test("browser-smoke: local CSS loads and 390x844 phone + 1280x800 desktop views 
   assert.equal(m.primaryOnBike, "Start bike ride");
   assert.equal(m.mapVisibleAfterEnter, true);
 
-  // Desktop viewport check (1280x800)
+  // Desktop viewport check (1280x800) + interactive navigation & SVG icon hydration
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await send("Runtime.evaluate", { expression: "window.dispatchEvent(new Event('resize'));" });
   await wait(300);
 
   const checkDesktop = await send("Runtime.evaluate", {
-    expression: `({ wangari: Boolean(document.getElementById('wangari-medal-banner')), canvasW: document.getElementById('forestGladeCanvas')?.width || 0 })`,
+    expression: `(() => {
+      document.getElementById('guideDoneBtn')?.click();
+      document.querySelector('[data-nav="journal"]')?.click();
+      const journalVisible = !document.querySelector('[data-view="journal"]')?.hidden;
+      document.getElementById('myNotesToggleBtn')?.click();
+      const myNotesLabel = document.getElementById('myNotesToggleBtn')?.textContent;
+      document.querySelector('[data-nav="badges"]')?.click();
+      const badgesVisible = !document.querySelector('[data-view="badges"]')?.hidden;
+      const unhydratedLigatures = Array.from(document.querySelectorAll('.material-symbols-outlined'))
+        .filter((el) => !el.querySelector('svg') && /^[a-z_]+$/.test((el.textContent || '').trim()))
+        .map((el) => el.textContent.trim());
+      return {
+        wangari: Boolean(document.getElementById('wangari-medal-banner')),
+        canvasW: document.getElementById('forestGladeCanvas')?.width || 0,
+        journalVisible,
+        myNotesLabel,
+        badgesVisible,
+        unhydratedLigatures,
+      };
+    })()`,
     returnByValue: true,
   });
   const d = checkDesktop?.result?.result?.value;
   assert.equal(d?.wangari, true);
   assert.ok((d?.canvasW || 0) >= 800, "Canvas should resize for desktop viewport");
+  assert.equal(d?.journalVisible, true);
+  assert.equal(d?.myNotesLabel, "All notes");
+  assert.equal(d?.badgesVisible, true);
+  assert.deepEqual(d?.unhydratedLigatures, [], "Every material icon should hydrate to inline SVG offline");
   assert.deepEqual(runtimeErrors, [], `Unexpected browser JS errors:\n${runtimeErrors.join("\n")}`);
 });
